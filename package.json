@@ -1,0 +1,13 @@
+{
+  "name": "tab-graph",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "web-ext run --firefox=\"${ZEN:-/Applications/Zen.app/Contents/MacOS/zen}\"",
+    "lint": "web-ext lint",
+    "build": "web-ext build --overwrite-dest"
+  },
+  "devDependencies": {
+    "web-ext": "^10.8.0"
+  }
+}

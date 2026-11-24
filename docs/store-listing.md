@@ -1,0 +1,61 @@
+# addons.mozilla.org listing
+
+copy these into the form at https://addons.mozilla.org/developers/ when submitting `web-ext-artifacts/tab_graph-0.1.0.zip`.
+
+## name
+
+tab graph
+
+## summary (250 characters max)
+
+see your open tabs as a graph or a list, grouped by website, with lines showing which tab opened which. switch to, close, pin, mute, sleep or move tabs right from the graph.
+
+## description
+
+tab graph turns your open tabs into a map.
+
+your window sits in the middle. every website you have a few tabs open on becomes a hub, with its tabs gathered around it, and a pink line joins each tab to the tab it was opened from, so a trail of research shows up as a branch.
+
+**it's also a place to tidy up**
+
+- click a tab to go to it
+- right-click a tab to reload, duplicate, pin, mute, move it to a new window, copy its link, put it to sleep or close it
+- right-click a website to do any of that to all its tabs at once
+- reopen the last tab you closed
+- press / to search, and matching tabs light up
+
+prefer rows? switch to the list view for the same tabs grouped by website, with a close button on each.
+
+**made for zen, works in firefox.** in zen, extensions can only see the workspace you're in, so tab graph shows that one.
+
+**private.** it reads tab titles and addresses to draw the graph, and nothing leaves your browser.
+
+## categories
+
+tabs
+
+## platforms
+
+desktop only (windows, macos, linux). leave android unticked
+
+## support
+
+- support site: https://github.com/yafira/tab-graph/issues
+- homepage: https://github.com/yafira/tab-graph
+- support email: (your choice)
+
+## privacy policy
+
+not needed. it doesn't collect or send any data
+
+## license
+
+your choice. the store asks for one when you submit
+
+## screenshots
+
+`docs/graph.png` and `docs/list.png`. both are 1.6:1, which the store asks for
+
+## notes for the reviewer
+
+no build step and no minified code. the extension is the files in this repo as written. departure mono is bundled under the sil open font license (fonts/OFL.txt).

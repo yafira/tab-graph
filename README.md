@@ -30,14 +30,42 @@ switch to **list** in the header for the same tabs as rows, grouped by website, 
 
 ## install
 
-it isn't on addons.mozilla.org yet. to try it:
+it isn't on addons.mozilla.org yet. to try it with your own tabs:
 
 1. download or clone this repo
 2. in zen or firefox, go to `about:debugging#/runtime/this-firefox`
 3. click "load temporary add-on" and pick `manifest.json` from this folder
 4. click the tab graph button in the toolbar (it may be tucked under the extensions menu)
 
-a temporary add-on goes away when the browser restarts.
+a temporary add-on goes away when the browser restarts. after changing the code, click "reload" next to it on the same page.
+
+## testing
+
+with the extension loaded, run through these with a handful of real tabs open:
+
+- [ ] the graph shows every tab, and websites with 2 or more tabs get a hub
+- [ ] open a link in a new tab: a pink line joins it to the tab it came from
+- [ ] click a tab: the browser switches to it
+- [ ] right-click a tab and try each item, ending with close
+- [ ] right-click a hub and close all its tabs, then right-click empty space and reopen one
+- [ ] hover a tab and press delete
+- [ ] switch to list, close a tab with ×, switch back
+- [ ] press / and search for a site
+- [ ] open a second window: it gets its own centre
+- [ ] switch zen workspaces and check what shows up
+- [ ] try it with zen in light and dark
+
+if something breaks, click "inspect" next to tab graph on the `about:debugging` page and look at the console for errors.
+
+for a fresh, empty browser that reloads the extension every time you save, run `npm install` once and then `npm start`. it opens zen from `/Applications/Zen.app`; if yours lives somewhere else, run `ZEN=/path/to/zen npm start`.
+
+## publishing
+
+1. `npm run lint` should show no errors
+2. `npm run build` makes `web-ext-artifacts/tab_graph-0.1.0.zip`
+3. upload that zip at https://addons.mozilla.org/developers/ and fill in the listing from [`docs/store-listing.md`](docs/store-listing.md)
+
+to keep it for yourself without a public listing, choose "on your own" when uploading. mozilla signs it and gives you an `.xpi` that installs for good.
 
 ## what it can't do yet
 
@@ -51,6 +79,9 @@ it asks for `tabs` (to read tab titles and addresses) and `sessions` (to reopen 
 ## files
 
 - `manifest.json` the extension's setup
+- `icons/` the toolbar and store icons, made from `icon.svg`
+- `package.json` scripts for running, checking and packaging it with web-ext
+- `docs/store-listing.md` the text for addons.mozilla.org
 - `background.js` the toolbar button
 - `graph.html`, `graph.css`, `graph.js` the graph and list page
 - `fonts/` departure mono by helena zhang, under the sil open font license (`fonts/OFL.txt`)
