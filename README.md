@@ -35,7 +35,7 @@ it isn't on addons.mozilla.org yet. to try it with your own tabs:
 1. download or clone this repo
 2. in zen or firefox, go to `about:debugging#/runtime/this-firefox`
 3. click "load temporary add-on" and pick `manifest.json` from this folder
-4. click the tab graph button in the toolbar (it may be tucked under the extensions menu)
+4. press **option+shift+g** (alt+shift+g on windows and linux) to open it. there's also a toolbar button, though zen sometimes hides it. you can change the shortcut in `about:addons`, under the gear menu, "manage extension shortcuts"
 
 a temporary add-on goes away when the browser restarts. after changing the code, click "reload" next to it on the same page.
 
