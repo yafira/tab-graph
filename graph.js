@@ -22,6 +22,7 @@ let query = ''
 let fitted = false
 let selfId = null
 let shown = []
+let alone = 0
 let view = 'graph'
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -132,6 +133,7 @@ function build(tabs) {
     }
   }
 
+  alone = nodes.filter((n) => n.alone).length
   const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
   $('counts').textContent = [count(tabs.length, 'tab'), count(Object.keys(groups).length, 'site'), count(windows.length, 'window')].join(' · ')
   $('empty').hidden = tabs.length > 0 || view === 'list'
@@ -146,7 +148,8 @@ function tick() {
       let d2 = dx * dx + dy * dy
       if (d2 < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 0.5 }
       const d = Math.sqrt(d2)
-      let f = (a.charge * b.charge) / d2
+      // never let two nodes shove each other harder than this, or a few hundred tabs blow the layout apart
+      let f = (a.charge * b.charge) / Math.max(d2, 400)
       const gap = a.r + b.r + 7
       if (d < gap) f += (gap - d) * 0.2
       const fx = (dx / d) * f, fy = (dy / d) * f
@@ -165,12 +168,27 @@ function tick() {
     b.vx -= fx; b.vy -= fy
   }
   for (const n of nodes) {
-    if (n.held) { n.vx = 0; n.vy = 0; continue }
+    // windows stay put and everything settles around them
+    if (n.held || n.kind === 'win') { n.vx = 0; n.vy = 0; continue }
     n.vx -= n.x * 0.002
     n.vy -= n.y * 0.002
     n.vx *= 0.8; n.vy *= 0.8
+    // a speed limit, so nothing can fly off the screen
+    const speed = Math.hypot(n.vx, n.vy)
+    if (speed > MAX_STEP) { n.vx *= MAX_STEP / speed; n.vy *= MAX_STEP / speed }
     n.x += n.vx; n.y += n.vy
+    if (!isFinite(n.x) || !isFinite(n.y)) { n.x = Math.random() * 100; n.y = Math.random() * 100; n.vx = 0; n.vy = 0 }
   }
+}
+
+const MAX_STEP = 30
+
+// run the layout to rest in one go, then frame it. used on open and after switching tabs
+function settle() {
+  const rounds = nodes.length > 300 ? 250 : 400
+  for (let i = 0; i < rounds; i++) tick()
+  if (w) { fit(); fitted = true } else { fitted = false }
+  draw()
 }
 
 function fit() {
@@ -274,7 +292,9 @@ function draw() {
       ctx.stroke()
     }
 
-    const text = n.label
+    // when there are lots of one-tab websites, their names wait until you zoom in, point at one or search
+    const crowded = alone > 25 && k < 1.6
+    const text = n.alone && crowded && !hot && !found ? '' : n.label
     if (text) {
       ctx.font = (n.kind === 'tab' && !found ? '400 ' : '600 ') + size + 'px ' + family
       ctx.lineWidth = 4
@@ -633,6 +653,7 @@ function setScope(next) {
   $('scope-all').setAttribute('aria-pressed', scope === 'all')
   try { localStorage.setItem('tab-graph-scope', scope) } catch (err) {}
   closeMenu()
+  resettle = true
   if (!first) refresh()
 }
 $('scope-loose').onclick = () => setScope('loose')
@@ -654,6 +675,7 @@ let timer = 0
 const NO_GROUP = -1
 const loose = (t) => !t.pinned && (t.groupId == null || t.groupId === NO_GROUP)
 let scope = 'loose'
+let resettle = false
 
 async function refresh() {
   const all = await api.tabs.query({})
@@ -670,12 +692,11 @@ async function refresh() {
     $('counts').textContent += ' · hiding ' + parts.join(' and ')
   }
   drawList()
-  if (first) {
+  if (first || resettle) {
     first = false
-    // settle before the first frame so the page opens at rest
-    for (let i = 0; i < 400; i++) tick()
-    if (w) { fit(); fitted = true }
-    draw()
+    resettle = false
+    // settle before showing, so the page opens at rest
+    settle()
   } else {
     warm(140)
   }
