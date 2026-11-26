@@ -626,6 +626,18 @@ function setView(next) {
   try { localStorage.setItem('tab-graph-view', view) } catch (err) {}
   drawList()
 }
+// loose tabs or all tabs. remembered too
+function setScope(next) {
+  scope = next
+  $('scope-loose').setAttribute('aria-pressed', scope === 'loose')
+  $('scope-all').setAttribute('aria-pressed', scope === 'all')
+  try { localStorage.setItem('tab-graph-scope', scope) } catch (err) {}
+  closeMenu()
+  if (!first) refresh()
+}
+$('scope-loose').onclick = () => setScope('loose')
+$('scope-all').onclick = () => setScope('all')
+
 $('view-graph').onclick = () => setView('graph')
 $('view-list').onclick = () => setView('list')
 list.addEventListener('scroll', closeMenu)
@@ -637,10 +649,26 @@ addEventListener('pointerdown', (e) => {
 let first = true
 let timer = 0
 
+// loose tabs are the everyday ones: not pinned (zen's essentials and folders are pinned)
+// and not in a tab group, which is how firefox describes folders
+const NO_GROUP = -1
+const loose = (t) => !t.pinned && (t.groupId == null || t.groupId === NO_GROUP)
+let scope = 'loose'
+
 async function refresh() {
   const all = await api.tabs.query({})
   const tabs = all.filter((t) => t.id !== selfId)
-  build(tabs)
+  const kept = scope === 'all' ? tabs : tabs.filter(loose)
+  build(kept)
+  // say what's being left out, so it's clear the filter is doing something
+  const pinned = tabs.filter((t) => t.pinned).length
+  const grouped = tabs.filter((t) => !t.pinned && t.groupId != null && t.groupId !== NO_GROUP).length
+  if (scope === 'loose' && pinned + grouped > 0) {
+    const parts = []
+    if (pinned) parts.push(pinned + ' pinned')
+    if (grouped) parts.push(grouped + ' in folders')
+    $('counts').textContent += ' · hiding ' + parts.join(' and ')
+  }
   drawList()
   if (first) {
     first = false
@@ -668,6 +696,7 @@ async function start() {
   } catch (err) {}
   try {
     if (localStorage.getItem('tab-graph-view') === 'list') setView('list')
+    if (localStorage.getItem('tab-graph-scope') === 'all') setScope('all')
   } catch (err) {}
   await refresh()
   for (const name of ['onCreated', 'onRemoved', 'onUpdated', 'onActivated', 'onAttached', 'onDetached', 'onReplaced']) {

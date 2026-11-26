@@ -15,6 +15,8 @@ a zen / firefox extension that shows your open tabs as a graph, or as a list, an
 
 switch to **list** in the header for the same tabs as rows, grouped by website, biggest groups first.
 
+by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **all tabs** to see everything.
+
 ![the list view](docs/list.png)
 
 ## controls
