@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="night" data-color="ink">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,23 +12,27 @@
   <h1>tab graph</h1>
   <span class="counts" id="counts"></span>
   <span class="spacer"></span>
-  <div class="toggle" role="group" aria-label="which tabs">
+  <div class="seg" role="group" aria-label="which tabs">
     <button id="scope-loose" aria-pressed="true" title="tabs that aren't pinned, in essentials or in a folder">loose tabs</button>
     <button id="scope-all" aria-pressed="false">all tabs</button>
   </div>
-  <div class="toggle" role="group" aria-label="view">
+  <div class="seg" role="group" aria-label="view">
     <button id="view-graph" aria-pressed="true">graph</button>
     <button id="view-list" aria-pressed="false">list</button>
   </div>
-  <input id="q" type="search" placeholder="find a tab" aria-label="find a tab">
+  <input id="q" type="search" placeholder="find a tab  /" aria-label="find a tab">
+  <div class="seg small" role="group" aria-label="look">
+    <button id="theme" title="switch between night and paper">night</button>
+    <button id="color" title="give each website a pastel colour">pastel</button>
+  </div>
 </header>
 <main>
-  <canvas id="canvas" role="img" aria-label="your open tabs drawn as a graph, grouped by site"></canvas>
+  <canvas id="canvas" role="img" aria-label="your open tabs drawn as a graph, grouped by website"></canvas>
   <div class="legend" id="legend">
-    <span><i class="dot big"></i>a website you have 2 or more tabs open on</span>
+    <span><i class="hub"></i>website with 2 or more tabs</span>
     <span><i class="dot"></i>tab</span>
-    <span><i class="key pink"></i>opened from another tab</span>
-    <span class="hint">click a tab to go to it · right-click for more · delete closes the tab under the pointer</span>
+    <span><i class="dash"></i>opened from</span>
+    <span class="hint">click a tab to go to it · right-click for more</span>
   </div>
   <div class="list" id="list" hidden></div>
   <div class="peek" id="peek" hidden>
@@ -36,7 +40,7 @@
     <span></span>
   </div>
   <div class="menu" id="menu" role="menu" hidden></div>
-  <p class="empty" id="empty" hidden>no other tabs are open.</p>
+  <p class="empty" id="empty" hidden>no other tabs are open</p>
 </main>
 <script src="graph.js"></script>
 </body>

@@ -14,7 +14,7 @@ see your open tabs as a graph or a list, grouped by website, with lines showing 
 
 tab graph turns your open tabs into a map.
 
-your window sits in the middle. every website you have a few tabs open on becomes a hub, with its tabs gathered around it, and a pink line joins each tab to the tab it was opened from, so a trail of research shows up as a branch.
+your window sits in the middle. every website you have a few tabs open on becomes a hub, with its tabs gathered around it, and a dashed line joins each tab to the tab it was opened from, so a trail of research shows up as a branch.
 
 **it's also a place to tidy up**
 
@@ -25,6 +25,8 @@ your window sits in the middle. every website you have a few tabs open on become
 - press / to search, and matching tabs light up
 
 prefer rows? switch to the list view for the same tabs grouped by website, with a close button on each.
+
+it's drawn like e-ink, in a dark night theme or a light paper one, with an optional pastel mode that gives every website its own soft colour.
 
 **made for zen, works in firefox.** in zen, extensions can only see the workspace you're in, so tab graph shows that one.
 

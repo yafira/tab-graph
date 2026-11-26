@@ -7,13 +7,15 @@ a zen / firefox extension that shows your open tabs as a graph, or as a list, an
 ## what it shows
 
 - your window sits in the middle
-- a website you have 2 or more tabs open on gets a ringed hub, with its tabs as dots around it
+- a website you have 2 or more tabs open on gets a round hub with its favicon, and its tabs as dots around it
 - a website with a single tab gets its own small hub
-- a pink line joins a tab to the tab it was opened from
-- the tab showing in its window has a pink ring, and sleeping tabs are hollow
+- a dashed line joins a tab to the tab it was opened from
+- the tab showing in its window has a ring, and sleeping tabs are hollow
 - it updates as tabs open, close and move
 
 switch to **list** in the header for the same tabs as rows, grouped by website, biggest groups first.
+
+it's drawn like e-ink: **night** (the default) or **paper**, switched at the top right. turn on **pastel** to give each website its own soft colour.
 
 by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **all tabs** to see everything.
 
@@ -46,7 +48,7 @@ a temporary add-on goes away when the browser restarts. after changing the code,
 with the extension loaded, run through these with a handful of real tabs open:
 
 - [ ] the graph shows every tab, and websites with 2 or more tabs get a hub
-- [ ] open a link in a new tab: a pink line joins it to the tab it came from
+- [ ] open a link in a new tab: a dashed line joins it to the tab it came from
 - [ ] click a tab: the browser switches to it
 - [ ] right-click a tab and try each item, ending with close
 - [ ] right-click a hub and close all its tabs, then right-click empty space and reopen one

@@ -1,5 +1,5 @@
 // tab graph. window in the middle, a hub for each site with more than one tab,
-// a node for every tab, and a pink line from a tab to the tab it was opened from
+// a node for every tab, and a dashed line from a tab to the tab it was opened from
 
 const api = typeof browser !== 'undefined' ? browser : chrome
 const $ = (id) => document.getElementById(id)
@@ -42,8 +42,17 @@ function icon(url) {
 
 function readColors() {
   const css = getComputedStyle(document.documentElement)
-  for (const key of ['bg', 'surface', 'ink', 'muted', 'line', 'thread']) colors[key] = css.getPropertyValue('--' + key).trim()
-  family = getComputedStyle(document.body).fontFamily
+  for (const key of ['bg', 'surface', 'faint', 'ink', 'muted', 'line']) colors[key] = css.getPropertyValue('--' + key).trim()
+  family = css.getPropertyValue('--pixel').trim() || 'monospace'
+}
+
+// pastel mode gives every website its own soft colour, always the same one
+const PASTELS = ['#f3b6c8', '#f7cfa4', '#ece09a', '#b6e2c6', '#b5d3f2', '#d4c3f2', '#f2c4e6', '#bfe5e3']
+let pastel = false
+function tint(host) {
+  let n = 0
+  for (const ch of host) n = (n * 33 + ch.charCodeAt(0)) >>> 0
+  return PASTELS[n % PASTELS.length]
 }
 
 // which site a tab belongs to
@@ -111,7 +120,7 @@ function build(tabs) {
     if (list.length > 1) {
       sites += 1
       const fav = list.find((t) => t.favIconUrl)
-      parent = add('s' + key, win, 160, { kind: 'site', r: 12, charge: 40, label: host, fav: fav && fav.favIconUrl, count: list.length })
+      parent = add('s' + key, win, 160, { kind: 'site', r: 11, charge: 40, label: host, host, fav: fav && fav.favIconUrl, count: list.length })
       links.push({ a: win.id, b: parent.id, kind: 'spoke', len: 130 + 9 * Math.sqrt(list.length) })
     }
     shown.push({ key, host, tabs: list, hub: list.length > 1 ? 's' + key : null, win: windows.length > 1 ? windows.indexOf(list[0].windowId) + 1 : 0 })
@@ -119,7 +128,7 @@ function build(tabs) {
       const alone = list.length === 1
       add('t' + t.id, parent, alone ? 110 : 40, {
         kind: 'tab', tab: t, alone, host,
-        r: alone ? 10 : 4.5, charge: alone ? 26 : 12,
+        r: alone ? 4.5 : 3.5, charge: alone ? 22 : 12,
         label: alone ? host : ''
       })
       links.push({ a: parent.id, b: 't' + t.id, kind: alone ? 'spoke' : 'leaf', len: alone ? 95 : 26 + 5 * Math.sqrt(list.length) })
@@ -223,16 +232,26 @@ function draw() {
 
   for (const l of links) {
     const a = index[l.a], b = index[l.b]
+    // the lines from the middle to one-tab websites only add noise, so they're left out
+    if (l.kind === 'spoke' && b.alone) continue
     ctx.beginPath()
     ctx.moveTo(a.x, a.y)
     ctx.lineTo(b.x, b.y)
-    ctx.lineWidth = (l.kind === 'thread' ? 1.4 : l.kind === 'leaf' ? 0.7 : 1) * thin
-    ctx.strokeStyle = l.kind === 'thread' ? colors.thread : colors.line
+    if (l.kind === 'thread') {
+      ctx.setLineDash([3 * thin, 3 * thin])
+      ctx.lineWidth = 1 * thin
+      ctx.strokeStyle = colors.muted
+    } else {
+      ctx.setLineDash([])
+      ctx.lineWidth = (l.kind === 'leaf' ? 0.6 : 0.8) * thin
+      ctx.strokeStyle = colors.line
+    }
     ctx.stroke()
   }
+  ctx.setLineDash([])
 
-  // labels stay between 10 and 13 pixels on screen however far you zoom
-  const size = Math.min(Math.max(11, 10 / k), 13 / k)
+  // labels are departure mono at 11 pixels on screen, the size it was drawn for
+  const size = 11 / k
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
   ctx.lineJoin = 'round'
@@ -243,42 +262,42 @@ function draw() {
     const faded = query && n.kind === 'tab' && !found
     ctx.globalAlpha = faded ? 0.25 : 1
 
+    const lit = hot || found
+    const hue = pastel && n.host ? tint(n.host) : null
+
     if (n.kind === 'win') {
+      // the middle: a small ink square
+      const s = n.r * 1.3
+      ctx.fillStyle = colors.ink
+      ctx.fillRect(n.x - s / 2, n.y - s / 2, s, s)
+    } else if (n.kind === 'site') {
+      // a website hub: a round badge with its favicon in it, grey unless pastel is on
       ctx.beginPath()
       ctx.arc(n.x, n.y, n.r, 0, 7)
-      ctx.fillStyle = colors.thread
+      ctx.fillStyle = lit ? colors.ink : hue || colors.surface
       ctx.fill()
-    } else if (n.kind === 'site' || n.alone) {
-      // a round badge with the site's favicon in it
-      ctx.beginPath()
-      ctx.arc(n.x, n.y, n.r, 0, 7)
-      ctx.fillStyle = colors.surface
-      ctx.fill()
-      ctx.lineWidth = hot || found ? 2.2 : 1.3
-      ctx.strokeStyle = hot || found ? colors.thread : n.kind === 'site' ? colors.ink : colors.muted
+      ctx.lineWidth = (lit ? 1.6 : 1) * thin
+      ctx.strokeStyle = colors.ink
       ctx.stroke()
-      const img = icon(n.kind === 'site' ? n.fav : n.tab.favIconUrl)
-      const s = n.r * 1.15
+      const img = icon(n.fav)
+      const s = n.r * 1.1
       if (img) {
+        ctx.filter = pastel ? 'none' : 'grayscale(1)'
         try { ctx.drawImage(img, n.x - s / 2, n.y - s / 2, s, s) } catch (err) {}
-      } else {
-        ctx.beginPath()
-        ctx.arc(n.x, n.y, n.r * 0.3, 0, 7)
-        ctx.fillStyle = colors.muted
-        ctx.fill()
+        ctx.filter = 'none'
       }
     } else {
+      // a tab. sleeping ones are hollow
       ctx.beginPath()
       ctx.arc(n.x, n.y, n.r, 0, 7)
-      // tabs the browser has put to sleep are drawn hollow
-      if (n.tab.discarded) {
+      if (n.tab.discarded && !lit) {
         ctx.fillStyle = colors.bg
         ctx.fill()
-        ctx.lineWidth = 1.2
-        ctx.strokeStyle = hot || found ? colors.thread : colors.muted
+        ctx.lineWidth = 1 * thin
+        ctx.strokeStyle = hue || colors.muted
         ctx.stroke()
       } else {
-        ctx.fillStyle = hot || found ? colors.thread : colors.muted
+        ctx.fillStyle = lit ? colors.ink : hue || (n.alone ? colors.ink : colors.muted)
         ctx.fill()
       }
     }
@@ -286,9 +305,9 @@ function draw() {
     // a ring around the tab that's showing in its window
     if (n.kind === 'tab' && n.tab.active) {
       ctx.beginPath()
-      ctx.arc(n.x, n.y, n.r + 3.5, 0, 7)
-      ctx.lineWidth = 1.4
-      ctx.strokeStyle = colors.thread
+      ctx.arc(n.x, n.y, n.r + 3, 0, 7)
+      ctx.lineWidth = 1 * thin
+      ctx.strokeStyle = colors.ink
       ctx.stroke()
     }
 
@@ -296,12 +315,12 @@ function draw() {
     const crowded = alone > 25 && k < 1.6
     const text = n.alone && crowded && !hot && !found ? '' : n.label
     if (text) {
-      ctx.font = (n.kind === 'tab' && !found ? '400 ' : '600 ') + size + 'px ' + family
-      ctx.lineWidth = 4
+      ctx.font = size + 'px ' + family
+      ctx.lineWidth = 4 / k
       ctx.strokeStyle = colors.bg
-      ctx.fillStyle = found ? colors.thread : n.kind === 'tab' ? colors.muted : colors.ink
-      ctx.strokeText(text, n.x, n.y + n.r + 5)
-      ctx.fillText(text, n.x, n.y + n.r + 5)
+      ctx.fillStyle = lit || n.kind !== 'tab' ? colors.ink : colors.muted
+      ctx.strokeText(text, n.x, n.y + n.r + 5 / k)
+      ctx.fillText(text, n.x, n.y + n.r + 5 / k)
     }
   }
   ctx.globalAlpha = 1
@@ -564,6 +583,17 @@ addEventListener('keydown', (e) => {
   }
 })
 
+// the part of an address after the website, for the list
+function path(url) {
+  try {
+    const u = new URL(url)
+    const p = u.pathname + u.search
+    return p === '/' ? '' : p
+  } catch (err) {
+    return ''
+  }
+}
+
 // list view. the same tabs as rows, grouped by site, biggest groups first
 function el(tag, cls, text) {
   const e = document.createElement(tag)
@@ -581,6 +611,11 @@ function drawList() {
     if (!tabs.length) continue
     const group = el('div', 'group')
     const head = el('div', 'ghead')
+    if (pastel) {
+      const sw = el('span', 'swatch')
+      sw.style.background = tint(g.host)
+      head.append(sw)
+    }
     const fav = g.tabs.find((t) => t.favIconUrl && !t.favIconUrl.startsWith('chrome:'))
     if (fav) {
       const img = el('img')
@@ -609,9 +644,10 @@ function drawList() {
       const row = el('div', 'row' + (t.active ? ' active' : '') + (t.discarded ? ' asleep' : ''))
       const go = el('button', 'go')
       go.title = t.url || ''
-      go.append(el('span', 'mark'), el('span', 'title', t.title || 'untitled'))
+      // ▸ marks the tab showing in its window
+      go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', path(t.url)))
       const flags = [t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
-      if (flags) go.append(el('span', 'flags', flags))
+      go.append(el('span', 'flags', flags))
       go.onclick = () => act(() => goTo(t))
       const x = el('button', 'x', '×')
       x.setAttribute('aria-label', 'close ' + (t.title || 'tab'))
@@ -646,6 +682,25 @@ function setView(next) {
   try { localStorage.setItem('tab-graph-view', view) } catch (err) {}
   drawList()
 }
+// night or paper, ink or pastel. both remembered
+function setLook(theme, color) {
+  const root = document.documentElement
+  root.dataset.theme = theme
+  root.dataset.color = color
+  pastel = color === 'pastel'
+  $('theme').textContent = theme
+  $('color').setAttribute('aria-pressed', pastel)
+  try {
+    localStorage.setItem('tab-graph-theme', theme)
+    localStorage.setItem('tab-graph-color', color)
+  } catch (err) {}
+  readColors()
+  draw()
+  drawList()
+}
+$('theme').onclick = () => setLook(document.documentElement.dataset.theme === 'night' ? 'paper' : 'night', document.documentElement.dataset.color)
+$('color').onclick = () => setLook(document.documentElement.dataset.theme, pastel ? 'ink' : 'pastel')
+
 // loose tabs or all tabs. remembered too
 function setScope(next) {
   scope = next
@@ -717,6 +772,7 @@ async function start() {
   } catch (err) {}
   try {
     if (localStorage.getItem('tab-graph-view') === 'list') setView('list')
+    setLook(localStorage.getItem('tab-graph-theme') === 'paper' ? 'paper' : 'night', localStorage.getItem('tab-graph-color') === 'pastel' ? 'pastel' : 'ink')
     if (localStorage.getItem('tab-graph-scope') === 'all') setScope('all')
   } catch (err) {}
   await refresh()
