@@ -55,6 +55,57 @@ function tint(host) {
   return PASTELS[n % PASTELS.length]
 }
 
+// tags. kept in the extension's own storage, keyed by the page's address without the #part,
+// so a tag stays with a page after a restart, and comes back if the page is reopened
+const store = api.storage && api.storage.local
+let tags = {}
+let tagFilter = null
+const UNTAGGED = ' untagged'
+const keyOf = (url) => (url || '').split('#')[0]
+const tagsOf = (t) => tags[keyOf(t.url)] || []
+
+async function loadTags() {
+  try {
+    if (store) tags = (await store.get('tags')).tags || {}
+    else tags = JSON.parse(localStorage.getItem('tab-graph-tags') || '{}')
+  } catch (err) {
+    tags = {}
+  }
+}
+
+function saveTags() {
+  try {
+    if (store) store.set({ tags })
+    else localStorage.setItem('tab-graph-tags', JSON.stringify(tags))
+  } catch (err) {}
+}
+
+// "#Zine Ideas " becomes "zine-ideas"
+function cleanTag(text) {
+  return text.trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, '-').replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, 24)
+}
+
+function allTags() {
+  const seen = new Set()
+  for (const list of Object.values(tags)) for (const tag of list) seen.add(tag)
+  return [...seen].sort()
+}
+
+function setTag(tabs, tag, on) {
+  for (const t of tabs) {
+    const key = keyOf(t.url)
+    const list = new Set(tags[key] || [])
+    if (on) list.add(tag)
+    else list.delete(tag)
+    if (list.size) tags[key] = [...list].sort()
+    else delete tags[key]
+  }
+  saveTags()
+  // a filter on a tag nobody has any more falls away
+  if (tagFilter && tagFilter !== UNTAGGED && !allTags().includes(tagFilter)) tagFilter = null
+  refresh()
+}
+
 // which site a tab belongs to
 function site(url) {
   try {
@@ -214,7 +265,12 @@ function fit() {
 
 function matches(n) {
   if (!query || n.kind !== 'tab') return false
-  return ((n.tab.title || '') + ' ' + (n.tab.url || '')).toLowerCase().includes(query)
+  return haystack(n.tab).includes(query)
+}
+
+// what search looks through: title, address and tags, so "#zines" finds tagged tabs
+function haystack(t) {
+  return ((t.title || '') + ' ' + (t.url || '') + ' ' + tagsOf(t).map((x) => '#' + x).join(' ')).toLowerCase()
 }
 
 function clip(text, max) {
@@ -302,6 +358,16 @@ function draw() {
       }
     }
 
+    // a tagged tab gets a small square at its shoulder, in the tag's colour when pastel is on
+    if (n.kind === 'tab') {
+      const tl = tagsOf(n.tab)
+      if (tl.length) {
+        const s = 3.2 * Math.max(thin, 1)
+        ctx.fillStyle = pastel ? tint(tl[0]) : colors.ink
+        ctx.fillRect(n.x + n.r * 0.7, n.y - n.r * 0.7 - s, s, s)
+      }
+    }
+
     // a ring around the tab that's showing in its window
     if (n.kind === 'tab' && n.tab.active) {
       ctx.beginPath()
@@ -376,7 +442,8 @@ function showPeek(n, px, py) {
     sub.textContent = n.count + ' tabs'
   } else {
     title.textContent = n.tab.title || 'untitled'
-    sub.textContent = clip((n.tab.url || '').replace(/^https?:\/\/(www\.)?/, ''), 70)
+    const tl = tagsOf(n.tab)
+    sub.textContent = clip((n.tab.url || '').replace(/^https?:\/\/(www\.)?/, ''), 70) + (tl.length ? '  ' + tl.map((x) => '#' + x).join(' ') : '')
   }
   peek.hidden = false
   peek.style.left = Math.max(8, Math.min(px + 14, w - peek.offsetWidth - 8)) + 'px'
@@ -517,6 +584,7 @@ function openMenu(node, px, py) {
       item('copy link', () => navigator.clipboard.writeText(t.url || ''))
     )
     if (!t.active && !t.discarded) parts.push(item('put to sleep', () => api.tabs.discard(t.id)))
+    parts.push(keep('tag…', () => tagEditor([t], t.title || node.host)))
     parts.push(rule(), item('close tab', () => api.tabs.remove(t.id), true))
   } else if (node && node.kind === 'site') {
     const tabs = nodes.filter((n) => n.kind === 'tab' && links.some((l) => l.a === node.id && l.b === n.id)).map((n) => n.tab)
@@ -525,6 +593,7 @@ function openMenu(node, px, py) {
       head(node.label + ' · ' + ids.length + ' tabs'),
       item('reload all ' + ids.length, () => Promise.all(ids.map((id) => api.tabs.reload(id)))),
       item('put all to sleep', () => api.tabs.discard(tabs.filter((t) => !t.active).map((t) => t.id))),
+      keep('tag all ' + ids.length + '…', () => tagEditor(tabs, node.label + ' · ' + ids.length + ' tabs')),
       item('move all to a new window', async () => {
         const win = await api.windows.create({ tabId: ids[0] })
         if (ids.length > 1) await api.tabs.move(ids.slice(1), { windowId: win.id, index: -1 })
@@ -538,11 +607,86 @@ function openMenu(node, px, py) {
   }
   menu.replaceChildren(...parts)
   menu.hidden = false
-  const box = menu.parentElement.getBoundingClientRect()
-  menu.style.left = Math.max(8, Math.min(px, box.width - menu.offsetWidth - 8)) + 'px'
-  menu.style.top = Math.max(8, Math.min(py, box.height - menu.offsetHeight - 8)) + 'px'
+  menuAt = [px, py]
+  placeMenu()
   const firstButton = menu.querySelector('button')
   if (firstButton) firstButton.focus({ preventScroll: true })
+}
+
+let menuAt = [0, 0]
+function placeMenu() {
+  const box = menu.parentElement.getBoundingClientRect()
+  menu.style.left = Math.max(8, Math.min(menuAt[0], box.width - menu.offsetWidth - 8)) + 'px'
+  menu.style.top = Math.max(8, Math.min(menuAt[1], box.height - menu.offsetHeight - 8)) + 'px'
+}
+
+// a menu item that opens something else in the menu instead of closing it
+function keep(label, fn) {
+  const b = document.createElement('button')
+  b.textContent = label
+  b.setAttribute('role', 'menuitem')
+  b.onclick = (e) => { e.stopPropagation(); fn() }
+  return b
+}
+
+// tick tags on and off, or type a new one and press enter
+function tagEditor(tabs, title, px, py) {
+  if (px != null) menuAt = [px, py]
+  const render = () => {
+    const parts = [head('tags · ' + title)]
+    for (const tag of allTags()) {
+      const on = tabs.every((t) => tagsOf(t).includes(tag))
+      const b = keep((on ? '✓ ' : '\u2003') + '#' + tag, () => { setTag(tabs, tag, !on); render() })
+      b.className = 'tagopt' + (on ? ' on' : '')
+      if (pastel) b.style.setProperty('--tag', tint(tag))
+      parts.push(b)
+    }
+    const input = document.createElement('input')
+    input.className = 'newtag'
+    input.placeholder = 'new tag, then enter'
+    input.setAttribute('aria-label', 'new tag')
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        const tag = cleanTag(input.value)
+        if (tag) { setTag(tabs, tag, true); render() }
+      }
+      if (e.key === 'Escape') closeMenu()
+    }
+    parts.push(input)
+    menu.replaceChildren(...parts)
+    menu.hidden = false
+    placeMenu()
+    input.focus({ preventScroll: true })
+  }
+  render()
+}
+
+// the row of tags under the header. click one to see only those tabs
+let tagCounts = {}
+function drawTagbar() {
+  const bar = $('tagbar')
+  const names = allTags()
+  bar.hidden = names.length === 0
+  if (bar.hidden) return
+  const chip = (label, value, n) => {
+    const b = el('button', 'chip', label)
+    b.setAttribute('aria-pressed', tagFilter === value)
+    if (n != null) b.append(el('span', 'n', ' ' + n))
+    if (pastel && value && value !== UNTAGGED) b.style.setProperty('--tag', tint(value))
+    b.onclick = () => {
+      tagFilter = tagFilter === value ? null : value
+      resettle = true
+      closeMenu()
+      refresh()
+    }
+    return b
+  }
+  bar.replaceChildren(
+    el('span', 'label', 'tags'),
+    chip('everything', null),
+    ...names.map((name) => chip('#' + name, name, tagCounts[name] || 0)),
+    chip('untagged', UNTAGGED, tagCounts[UNTAGGED] || 0)
+  )
 }
 
 canvas.addEventListener('contextmenu', (e) => {
@@ -560,6 +704,15 @@ $('q').addEventListener('input', (e) => {
   drawList()
 })
 addEventListener('keydown', (e) => {
+  // keys typed into the tag box belong to it
+  if (e.target !== $('q') && e.target.closest && e.target.closest('input')) return
+  // t over a tab or a website opens its tags
+  if (e.key === 't' && document.activeElement !== $('q') && hover && (hover.kind === 'tab' || hover.kind === 'site')) {
+    e.preventDefault()
+    const tabs = hover.kind === 'tab' ? [hover.tab] : nodes.filter((n) => n.kind === 'tab' && links.some((l) => l.a === hover.id && l.b === n.id)).map((n) => n.tab)
+    tagEditor(tabs, hover.kind === 'tab' ? hover.tab.title || hover.host : hover.label, hover.x * k + tx + 12, hover.y * k + ty + 12)
+    return
+  }
   if (e.key === '/' && document.activeElement !== $('q')) {
     e.preventDefault()
     $('q').focus()
@@ -607,7 +760,7 @@ function drawList() {
   const inner = el('div', 'inner')
   const groups = shown.slice().sort((a, b) => b.tabs.length - a.tabs.length || a.host.localeCompare(b.host))
   for (const g of groups) {
-    const tabs = g.tabs.filter((t) => !query || ((t.title || '') + ' ' + (t.url || '')).toLowerCase().includes(query))
+    const tabs = g.tabs.filter((t) => !query || haystack(t).includes(query))
     if (!tabs.length) continue
     const group = el('div', 'group')
     const head = el('div', 'ghead')
@@ -646,7 +799,7 @@ function drawList() {
       go.title = t.url || ''
       // ▸ marks the tab showing in its window
       go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', path(t.url)))
-      const flags = [t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
+      const flags = [...tagsOf(t).map((x) => '#' + x), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
       go.append(el('span', 'flags', flags))
       go.onclick = () => act(() => goTo(t))
       const x = el('button', 'x', '×')
@@ -697,6 +850,7 @@ function setLook(theme, color) {
   readColors()
   draw()
   drawList()
+  drawTagbar()
 }
 $('theme').onclick = () => setLook(document.documentElement.dataset.theme === 'night' ? 'paper' : 'night', document.documentElement.dataset.color)
 $('color').onclick = () => setLook(document.documentElement.dataset.theme, pastel ? 'ink' : 'pastel')
@@ -735,8 +889,18 @@ let resettle = false
 async function refresh() {
   const all = await api.tabs.query({})
   const tabs = all.filter((t) => t.id !== selfId)
-  const kept = scope === 'all' ? tabs : tabs.filter(loose)
+  const scoped = scope === 'all' ? tabs : tabs.filter(loose)
+  // count tags among the tabs in view, for the tag row
+  tagCounts = {}
+  for (const t of scoped) {
+    const tl = tagsOf(t)
+    if (!tl.length) tagCounts[UNTAGGED] = (tagCounts[UNTAGGED] || 0) + 1
+    for (const tag of tl) tagCounts[tag] = (tagCounts[tag] || 0) + 1
+  }
+  const kept = !tagFilter ? scoped : scoped.filter((t) => (tagFilter === UNTAGGED ? !tagsOf(t).length : tagsOf(t).includes(tagFilter)))
   build(kept)
+  drawTagbar()
+  if (tagFilter) $('counts').textContent += ' · ' + (tagFilter === UNTAGGED ? 'untagged' : '#' + tagFilter)
   // say what's being left out, so it's clear the filter is doing something
   const pinned = tabs.filter((t) => t.pinned).length
   const grouped = tabs.filter((t) => !t.pinned && t.groupId != null && t.groupId !== NO_GROUP).length
@@ -775,7 +939,14 @@ async function start() {
     setLook(localStorage.getItem('tab-graph-theme') === 'paper' ? 'paper' : 'night', localStorage.getItem('tab-graph-color') === 'pastel' ? 'pastel' : 'ink')
     if (localStorage.getItem('tab-graph-scope') === 'all') setScope('all')
   } catch (err) {}
+  await loadTags()
   await refresh()
+  // tags changed in another tab graph tab show up here too
+  if (store && api.storage.onChanged) {
+    api.storage.onChanged.addListener((change) => {
+      if (change.tags) { tags = change.tags.newValue || {}; later() }
+    })
+  }
   for (const name of ['onCreated', 'onRemoved', 'onUpdated', 'onActivated', 'onAttached', 'onDetached', 'onReplaced']) {
     if (api.tabs[name]) api.tabs[name].addListener(later)
   }

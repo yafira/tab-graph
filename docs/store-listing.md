@@ -23,6 +23,7 @@ your window sits in the middle. every website you have a few tabs open on become
 - right-click a website to do any of that to all its tabs at once
 - reopen the last tab you closed
 - press / to search, and matching tabs light up
+- tag tabs, then filter to one tag, or to the untagged ones still waiting to be sorted
 
 prefer rows? switch to the list view for the same tabs grouped by website, with a close button on each.
 
@@ -30,7 +31,7 @@ it's drawn like e-ink, in a dark night theme or a light paper one, with an optio
 
 **made for zen, works in firefox.** in zen, extensions can only see the workspace you're in, so tab graph shows that one.
 
-**private.** it reads tab titles and addresses to draw the graph, and nothing leaves your browser.
+**private.** it reads tab titles and addresses to draw the graph, keeps your tags in your browser, and nothing leaves it.
 
 ## categories
 

@@ -258,3 +258,53 @@ canvas.grabbing { cursor: grabbing; }
   .row .go { grid-template-columns: 14px minmax(0, 1fr) auto; }
   .row .path { display: none; }
 }
+
+/* tags: a quiet row under the header, chips that underline like the toggles */
+.tagbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--pixel);
+  font-size: 11px;
+}
+.tagbar .label { color: var(--muted); }
+.tagbar .chip {
+  padding: 0 0 2px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tagbar .chip:hover { color: var(--ink); }
+.tagbar .chip[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.tagbar .chip .n { opacity: 0.7; }
+/* in pastel, each tag gets a dot of its colour */
+:root[data-color="pastel"] .tagbar .chip[style*="--tag"]::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--tag);
+  vertical-align: 1px;
+}
+
+.menu .tagopt { font-family: var(--pixel); font-size: 11px; }
+:root[data-color="pastel"] .menu .tagopt.on { box-shadow: inset 3px 0 0 var(--tag, transparent); }
+.menu .newtag {
+  margin: 4px 12px 6px;
+  padding: 0 0 3px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-family: var(--pixel);
+  font-size: 11px;
+}
+.menu .newtag::placeholder { color: var(--muted); }
+.menu .newtag:focus { outline: none; border-bottom-color: var(--ink); }

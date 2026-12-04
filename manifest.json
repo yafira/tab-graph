@@ -5,7 +5,8 @@
   "description": "see your open tabs as a graph. sites are hubs, tabs are nodes, and you can close, pin, reload and move tabs from the graph.",
   "permissions": [
     "tabs",
-    "sessions"
+    "sessions",
+    "storage"
   ],
   "icons": {
     "16": "icons/icon-16.png",

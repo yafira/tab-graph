@@ -17,6 +17,14 @@ switch to **list** in the header for the same tabs as rows, grouped by website, 
 
 it's drawn like e-ink: **night** (the default) or **paper**, switched at the top right. turn on **pastel** to give each website its own soft colour.
 
+## tags
+
+right-click a tab and choose **tag…**, or hover it and press **t**. tick a tag on or off, or type a new one and press enter. right-click a website hub to tag all its tabs at once.
+
+tagged tabs get a small square on the graph and show their tags in the list. the row of tags under the header filters to one tag, or to **untagged** to find what still needs sorting. search finds tags too: type `#zines`.
+
+tags are saved by page address, so they come back after a restart, or when you reopen the page.
+
 by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **all tabs** to see everything.
 
 ![the list view](docs/list.png)
@@ -29,6 +37,7 @@ by default it shows **loose tabs** only: the ones that aren't pinned, in essenti
 - right-click empty space: new tab, reopen the last closed tab
 - delete or backspace: close the tab under the pointer
 - shift-click: close a tab
+- `t` over a tab or website: edit its tags
 - `/` to search, escape to clear. works in both views
 - drag to move things around, scroll to zoom
 
@@ -57,7 +66,8 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] press / and search for a site
 - [ ] open a second window: it gets its own centre
 - [ ] switch zen workspaces and check what shows up
-- [ ] try it with zen in light and dark
+- [ ] tag a tab, filter by that tag, then restart zen and check the tag is still there
+- [ ] try night, paper and pastel
 
 if something breaks, click "inspect" next to tab graph on the `about:debugging` page and look at the console for errors.
 
@@ -78,7 +88,7 @@ to keep it for yourself without a public listing, choose "on your own" when uplo
 
 ## privacy
 
-it asks for `tabs` (to read tab titles and addresses) and `sessions` (to reopen closed tabs). nothing is sent anywhere, and it stores only which view you picked.
+it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs) and `storage` (to keep your tags). nothing is sent anywhere. it stores your tags, with the addresses they belong to, and which views you picked, all inside your browser.
 
 ## files
 
