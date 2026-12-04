@@ -19,6 +19,12 @@
   <div class="seg" role="group" aria-label="view">
     <button id="view-graph" aria-pressed="true">graph</button>
     <button id="view-list" aria-pressed="false">list</button>
+    <button id="view-time" aria-pressed="false" title="tabs by when you last opened them">timeline</button>
+    <button id="view-shelf" aria-pressed="false" title="tabs you put away">shelf</button>
+  </div>
+  <div class="seg" role="group" aria-label="gather tabs by" id="group">
+    <button id="group-site" aria-pressed="true">by site</button>
+    <button id="group-tag" aria-pressed="false">by tag</button>
   </div>
   <input id="q" type="search" placeholder="find a tab  /" aria-label="find a tab">
   <div class="seg small" role="group" aria-label="look">
@@ -30,10 +36,10 @@
 <main>
   <canvas id="canvas" role="img" aria-label="your open tabs drawn as a graph, grouped by website"></canvas>
   <div class="legend" id="legend">
-    <span><i class="hub"></i>website with 2 or more tabs</span>
+    <span><i class="hub"></i><span id="legend-hub">website with 2 or more tabs</span></span>
     <span><i class="dot"></i>tab</span>
     <span><i class="dash"></i>opened from</span>
-    <span class="hint">click a tab to go to it · right-click for more</span>
+    <span class="hint">click a tab to go to it · right-click for more · arrow keys to walk</span>
   </div>
   <div class="list" id="list" hidden></div>
   <div class="peek" id="peek" hidden>

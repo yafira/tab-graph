@@ -9,11 +9,18 @@ a zen / firefox extension that shows your open tabs as a graph, or as a list, an
 - your window sits in the middle
 - a website you have 2 or more tabs open on gets a round hub with its favicon, and its tabs as dots around it
 - a website with a single tab gets its own small hub
-- a dashed line joins a tab to the tab it was opened from
+- a dashed line joins a tab to the tab it was opened from. point at a tab and its whole trail lights up
 - the tab showing in its window has a ring, and sleeping tabs are hollow
 - it updates as tabs open, close and move
 
-switch to **list** in the header for the same tabs as rows, grouped by website, biggest groups first.
+switch to **list** in the header for the same tabs as rows, grouped by website, biggest groups first. **timeline** shows them by when you last opened them: today, yesterday, this week and so on. **shelf** is where tabs you put away wait.
+
+switch **by site** to **by tag** to gather tabs around your tags instead of websites. a tab with more than one tag also reaches to its other tags with a dotted line.
+
+by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **all tabs** to see everything.
+
+![the list view](docs/list.png)
+
 
 it's drawn like e-ink: **night** (the default) or **paper**, switched at the top right. turn on **pastel** to give each website its own soft colour.
 
@@ -34,16 +41,31 @@ the same row has a **tidy** part that only shows up when there's something to ti
 
 both ask "sure?" first, and never close a pinned tab or the one you're on. on the graph, tabs you haven't opened in a week fade a little, and after a month they fade more. the list shows how long ago each one was opened.
 
-by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **all tabs** to see everything.
+## putting away
 
-![the list view](docs/list.png)
+putting tabs away closes them onto the **shelf**, so you can open them again later. right-click a tab, a website or a trail and choose **put away**, or pick a tag or a tidy filter and press **put away these N**. each shelf is named after what went on it, and putting more away under the same name adds to it.
+
+on the shelf, click a tab to open it again (it comes off the shelf), **open all** to bring a whole shelf back, or **let go** to forget it. pinned tabs are never put away.
+
+## trails
+
+a trail is a tab, the tab it was opened from, and every tab opened from those since. right-click any tab in one to **copy the trail** as a markdown list of links, indented the way it branched, or to tag it or put it away.
+
+## sleeping
+
+right-click empty space on the graph and turn on **sleep tabs after a week**. once an hour, tabs you haven't opened in a week are put to sleep: they stay where they are, but stop using memory until you click them. it skips pinned tabs, the tab you're on, and anything playing sound.
+
+## sidebar
+
+right-click empty space and choose **open in the sidebar** to keep tab graph next to the page you're on. in firefox it's also under view › sidebar. zen handles extension sidebars its own way, so it may not show up there.
 
 ## controls
 
 - click a tab: go to it
-- right-click a tab: reload, duplicate, pin, mute, move to a new window, copy link, put to sleep, close
-- right-click a website hub (or a group in the list): reload, sleep, move or close all its tabs at once
-- right-click empty space: new tab, reopen the last closed tab
+- right-click a tab: reload, duplicate, pin, mute, move to a new window, copy link, put to sleep, tag, put away, close. tabs in a trail add copy, tag and put away for the whole trail
+- right-click a website hub (or a group in the list): reload, sleep, tag, move, put away or close all its tabs at once
+- right-click empty space: new tab, reopen the last closed tab, sleep tabs after a week, open in the sidebar
+- arrow keys: walk from tab to tab on the graph. enter goes to it
 - delete or backspace: close the tab under the pointer
 - shift-click: close a tab
 - `t` over a tab or website: edit its tags
@@ -79,6 +101,14 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] open the same page twice, pick duplicates, close the extra copy
 - [ ] pick not opened in a week, press close, then press no
 - [ ] try night, paper and pastel
+- [ ] switch to by tag, then back to by site
+- [ ] point at a tab that was opened from another and check the trail lights up, then copy it and paste it somewhere
+- [ ] put a tab away, open the shelf, open it again
+- [ ] put a website away, then let it go from the shelf
+- [ ] open the timeline and check today and older tabs land in the right place
+- [ ] press the arrow keys on the graph, then enter
+- [ ] turn on sleep tabs after a week (it checks once an hour)
+- [ ] open it in the sidebar
 
 if something breaks, click "inspect" next to tab graph on the `about:debugging` page and look at the console for errors.
 
@@ -99,7 +129,7 @@ to keep it for yourself without a public listing, choose "on your own" when uplo
 
 ## privacy
 
-it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs) and `storage` (to keep your tags). nothing is sent anywhere. it stores your tags, with the addresses they belong to, and which views you picked, all inside your browser.
+it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away), and which views you picked, all inside your browser.
 
 ## files
 
@@ -107,6 +137,6 @@ it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen clo
 - `icons/` the toolbar and store icons, made from `icon.svg`
 - `package.json` scripts for running, checking and packaging it with web-ext
 - `docs/store-listing.md` the text for addons.mozilla.org
-- `background.js` the toolbar button
-- `graph.html`, `graph.css`, `graph.js` the graph and list page
+- `background.js` the toolbar button, and sleeping old tabs
+- `graph.html`, `graph.css`, `graph.js` the page, with the graph, list, timeline and shelf. the sidebar uses it too
 - `fonts/` departure mono by helena zhang, under the sil open font license (`fonts/OFL.txt`)

@@ -24,6 +24,9 @@ let selfId = null
 let shown = []
 let alone = 0
 let view = 'graph'
+let groupBy = 'site'
+let keyed = false
+const side = location.search.includes('side')
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // favicons load once and are kept
@@ -114,21 +117,26 @@ let inView = []
 let asking = false
 const tagsOf = (t) => tags[keyOf(t.url)] || []
 
-async function loadTags() {
-  try {
-    if (store) tags = (await store.get('tags')).tags || {}
-    else tags = JSON.parse(localStorage.getItem('tab-graph-tags') || '{}')
-  } catch (err) {
-    tags = {}
-  }
-}
+// tags, shelves and the sleep setting are kept together in the extension's storage
+let shelves = []
+let autosleep = false
 
-function saveTags() {
+async function loadSaved() {
   try {
-    if (store) store.set({ tags })
-    else localStorage.setItem('tab-graph-tags', JSON.stringify(tags))
+    const got = store ? await store.get(['tags', 'shelves', 'autosleep']) : JSON.parse(localStorage.getItem('tab-graph-saved') || '{}')
+    tags = got.tags || {}
+    shelves = got.shelves || []
+    autosleep = !!got.autosleep
   } catch (err) {}
 }
+
+function save(part) {
+  try {
+    if (store) store.set(part)
+    else localStorage.setItem('tab-graph-saved', JSON.stringify({ ...JSON.parse(localStorage.getItem('tab-graph-saved') || '{}'), ...part }))
+  } catch (err) {}
+}
+const saveTags = () => save({ tags })
 
 // "#Zine Ideas " becomes "zine-ideas"
 function cleanTag(text) {
@@ -168,6 +176,14 @@ function site(url) {
   }
 }
 
+// what a tab is gathered under: its website, or its rarest tag, the most particular thing about it
+let tagFreq = {}
+function hubOf(t) {
+  if (groupBy !== 'tag') return site(t.url)
+  const tl = tagsOf(t).slice().sort((a, b) => (tagFreq[a] || 0) - (tagFreq[b] || 0) || a.localeCompare(b))
+  return tl.length ? '#' + tl[0] : 'untagged'
+}
+
 // a steady starting angle per id, so new nodes don't all pile up in one spot
 function angle(id) {
   let n = 0
@@ -204,10 +220,13 @@ function build(tabs) {
     })
   })
 
+  tagFreq = {}
+  for (const t of tabs) for (const tag of tagsOf(t)) tagFreq[tag] = (tagFreq[tag] || 0) + 1
+
   // group each window's tabs by site
   const groups = {}
   for (const t of tabs) {
-    const key = t.windowId + ' ' + site(t.url)
+    const key = t.windowId + ' ' + hubOf(t)
     ;(groups[key] = groups[key] || []).push(t)
   }
 
@@ -216,12 +235,12 @@ function build(tabs) {
   for (const key in groups) {
     const list = groups[key]
     const win = index['w' + list[0].windowId]
-    const host = site(list[0].url)
+    const host = hubOf(list[0])
     let parent = win
     if (list.length > 1) {
       sites += 1
       const fav = list.find((t) => t.favIconUrl)
-      parent = add('s' + key, win, 160, { kind: 'site', r: 11, charge: 40, label: host, host, fav: fav && fav.favIconUrl, count: list.length })
+      parent = add('s' + key, win, 160, { kind: 'site', r: 11, charge: 40, label: host, host, fav: groupBy === 'site' && fav && fav.favIconUrl, count: list.length })
       links.push({ a: win.id, b: parent.id, kind: 'spoke', len: 130 + 9 * Math.sqrt(list.length) })
     }
     shown.push({ key, host, tabs: list, hub: list.length > 1 ? 's' + key : null, win: windows.length > 1 ? windows.indexOf(list[0].windowId) + 1 : 0 })
@@ -236,6 +255,24 @@ function build(tabs) {
     }
   }
 
+  // by tag, a tab with more than one tag also reaches to its other tags
+  if (groupBy === 'tag') {
+    for (const t of tabs) {
+      for (const tag of tagsOf(t)) {
+        if (hubOf(t) === '#' + tag) continue
+        // every tag gets a hub, even one whose tabs all sit under other tags
+        const id = 's' + t.windowId + ' #' + tag
+        let hub = index[id]
+        if (!hub) {
+          const win = index['w' + t.windowId]
+          hub = add(id, win, 160, { kind: 'site', r: 11, charge: 40, label: '#' + tag, host: '#' + tag, count: tagFreq[tag] })
+          links.push({ a: win.id, b: id, kind: 'spoke', len: 150 })
+        }
+        links.push({ a: id, b: 't' + t.id, kind: 'also', len: 90 })
+      }
+    }
+  }
+
   // tabs that were opened from another tab that is still open
   for (const t of tabs) {
     if (t.openerTabId != null && index['t' + t.openerTabId]) {
@@ -245,7 +282,8 @@ function build(tabs) {
 
   alone = nodes.filter((n) => n.alone).length
   const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
-  $('counts').textContent = [count(tabs.length, 'tab'), count(Object.keys(groups).length, 'site'), count(windows.length, 'window')].join(' · ')
+  $('counts').textContent = [count(tabs.length, 'tab'), count(Object.keys(groups).length, groupBy === 'tag' ? 'group' : 'site'), count(windows.length, 'window')].join(' · ')
+  $('legend-hub').textContent = groupBy === 'tag' ? 'tag with 2 or more tabs' : 'website with 2 or more tabs'
   $('empty').hidden = tabs.length > 0 || view === 'list'
 }
 
@@ -272,7 +310,7 @@ function tick() {
     const dx = b.x - a.x, dy = b.y - a.y
     const d = Math.sqrt(dx * dx + dy * dy) || 1
     // opener lines only tug gently so they don't pull sites apart
-    const pull = (d - l.len) * (l.kind === 'thread' ? 0.004 : l.kind === 'leaf' ? 0.08 : 0.03)
+    const pull = (d - l.len) * (l.kind === 'thread' || l.kind === 'also' ? 0.004 : l.kind === 'leaf' ? 0.08 : 0.03)
     const fx = (dx / d) * pull, fy = (dy / d) * pull
     a.vx += fx; a.vy += fy
     b.vx -= fx; b.vy -= fy
@@ -323,6 +361,37 @@ function haystack(t) {
   return ((t.title || '') + ' ' + (t.url || '') + ' ' + tagsOf(t).map((x) => '#' + x).join(' ')).toLowerCase()
 }
 
+// a trail: the tab it all started from, and every tab opened from it since, in order
+function trail(t) {
+  const byId = {}
+  for (const n of nodes) if (n.kind === 'tab') byId[n.tab.id] = n.tab
+  let root = t
+  const up = new Set([t.id])
+  while (root.openerTabId != null && byId[root.openerTabId] && !up.has(root.openerTabId)) {
+    up.add(root.openerTabId)
+    root = byId[root.openerTabId]
+  }
+  const kids = {}
+  for (const x of Object.values(byId)) {
+    if (x.openerTabId != null && byId[x.openerTabId]) (kids[x.openerTabId] = kids[x.openerTabId] || []).push(x)
+  }
+  const out = []
+  const seen = new Set()
+  const walk = (x, depth) => {
+    if (seen.has(x.id)) return
+    seen.add(x.id)
+    out.push({ t: x, depth })
+    for (const c of kids[x.id] || []) walk(c, depth + 1)
+  }
+  walk(root, 0)
+  return out
+}
+
+// a trail as a markdown list, indented the way it branched
+function trailText(steps) {
+  return steps.map((s) => '  '.repeat(s.depth) + '- [' + (s.t.title || s.t.url).replace(/[[\]]/g, '') + '](' + s.t.url + ')').join('\n')
+}
+
 function clip(text, max) {
   return text.length > max ? text.slice(0, max - 1) + '…' : text
 }
@@ -335,6 +404,12 @@ function draw() {
   ctx.scale(k, k)
   ctx.lineCap = 'round'
   const thin = 1 / Math.min(k, 1)
+  // pointing at a tab lights up the trail it belongs to
+  let path = null
+  if (hover && hover.kind === 'tab') {
+    const steps = trail(hover.tab)
+    if (steps.length > 1) path = new Set(steps.map((x) => 't' + x.t.id))
+  }
 
   for (const l of links) {
     const a = index[l.a], b = index[l.b]
@@ -343,7 +418,15 @@ function draw() {
     ctx.beginPath()
     ctx.moveTo(a.x, a.y)
     ctx.lineTo(b.x, b.y)
-    if (l.kind === 'thread') {
+    if (l.kind === 'thread' && path && path.has(l.a) && path.has(l.b)) {
+      ctx.setLineDash([])
+      ctx.lineWidth = 1.4 * thin
+      ctx.strokeStyle = colors.ink
+    } else if (l.kind === 'also') {
+      ctx.setLineDash([1 * thin, 4 * thin])
+      ctx.lineWidth = 1 * thin
+      ctx.strokeStyle = colors.muted
+    } else if (l.kind === 'thread') {
       ctx.setLineDash([3 * thin, 3 * thin])
       ctx.lineWidth = 1 * thin
       ctx.strokeStyle = colors.muted
@@ -364,7 +447,7 @@ function draw() {
 
   for (const n of nodes) {
     const hot = n === hover
-    const found = matches(n)
+    const found = matches(n) || (path && path.has(n.id))
     const faded = query && n.kind === 'tab' && !found
     // tabs left alone for a long time fade, unless that's what you're looking at
     let fade = 1
@@ -422,6 +505,14 @@ function draw() {
         ctx.fillStyle = pastel ? tint(tl[0]) : colors.ink
         ctx.fillRect(n.x + n.r * 0.7, n.y - n.r * 0.7 - s, s, s)
       }
+    }
+
+    // the one picked with the arrow keys gets a square around it
+    if (hot && keyed) {
+      const s = n.r + 6
+      ctx.lineWidth = 1 * thin
+      ctx.strokeStyle = colors.ink
+      ctx.strokeRect(n.x - s, n.y - s, s * 2, s * 2)
     }
 
     // a ring around the tab that's showing in its window
@@ -553,6 +644,7 @@ canvas.addEventListener('pointermove', (e) => {
   const node = at(px, py)
   if (node !== hover) {
     hover = node
+    keyed = false
     canvas.classList.toggle('over', !!node && node.kind === 'tab')
     draw()
   }
@@ -624,6 +716,26 @@ function head(text) {
   return d
 }
 
+// putting tabs away closes them onto a shelf, to open again later.
+// a shelf is named after what went on it, and putting more away under that name adds to it
+const reopenable = (t) => /^(https?|ftp):/.test(t.url || '')
+async function putAway(tabs, name) {
+  tabs = tabs.filter((t) => !t.pinned && t.id !== selfId && reopenable(t))
+  if (!tabs.length) return
+  let shelf = shelves.find((x) => x.name === name)
+  if (!shelf) shelf = { id: Date.now().toString(36), name, items: [] }
+  for (const t of tabs) {
+    if (shelf.items.some((x) => x.url === t.url)) continue
+    const fav = t.favIconUrl && /^https?:/.test(t.favIconUrl) ? t.favIconUrl : ''
+    shelf.items.push({ url: t.url, title: t.title || '', fav })
+  }
+  shelf.at = Date.now()
+  shelves = [shelf, ...shelves.filter((x) => x !== shelf)]
+  save({ shelves })
+  setShelfCount()
+  await api.tabs.remove(tabs.map((t) => t.id))
+}
+
 function goTo(t) {
   return api.tabs.update(t.id, { active: true }).then(() => api.windows.update(t.windowId, { focused: true }))
 }
@@ -646,7 +758,19 @@ function openMenu(node, px, py) {
     )
     if (!t.active && !t.discarded) parts.push(item('put to sleep', () => api.tabs.discard(t.id)))
     parts.push(keep('tag…', () => tagEditor([t], t.title || node.host)))
-    parts.push(rule(), item('close tab', () => api.tabs.remove(t.id), true))
+    const steps = trail(t)
+    if (steps.length > 1) {
+      const tabs = steps.map((x) => x.t)
+      parts.push(
+        rule(),
+        item('copy trail · ' + steps.length + ' links', () => navigator.clipboard.writeText(trailText(steps))),
+        keep('tag trail…', () => tagEditor(tabs, 'trail · ' + steps.length + ' tabs')),
+        item('put trail away', () => putAway(tabs, 'trail from ' + clip(steps[0].t.title || site(steps[0].t.url), 40)))
+      )
+    }
+    parts.push(rule())
+    if (!t.pinned && reopenable(t)) parts.push(item('put away', () => putAway([t], site(t.url))))
+    parts.push(item('close tab', () => api.tabs.remove(t.id), true))
   } else if (node && node.kind === 'site') {
     const tabs = nodes.filter((n) => n.kind === 'tab' && links.some((l) => l.a === node.id && l.b === n.id)).map((n) => n.tab)
     const ids = tabs.map((t) => t.id)
@@ -660,11 +784,18 @@ function openMenu(node, px, py) {
         if (ids.length > 1) await api.tabs.move(ids.slice(1), { windowId: win.id, index: -1 })
       }),
       rule(),
+      item('put all away', () => putAway(tabs, node.label)),
       item('close all ' + ids.length + ' tabs', () => api.tabs.remove(ids), true)
     )
   } else {
     parts.push(item('new tab', () => api.tabs.create({})))
     if (api.sessions) parts.push(item('reopen closed tab', () => api.sessions.restore()))
+    parts.push(rule(), keep((autosleep ? '✓ ' : '\u2003') + 'sleep tabs after a week', () => {
+      autosleep = !autosleep
+      save({ autosleep })
+      openMenu(node, px, py)
+    }))
+    if (api.sidebarAction && !side) parts.push(item('open in the sidebar', () => api.sidebarAction.open()))
   }
   menu.replaceChildren(...parts)
   menu.hidden = false
@@ -726,10 +857,9 @@ function tagEditor(tabs, title, px, py) {
 let tagCounts = {}
 function drawTagbar() {
   const bar = $('tagbar')
-  const names = allTags()
-  const tidy = (tagCounts[DUPES] || 0) + (tagCounts[WEEK] || 0)
-  bar.hidden = names.length === 0 && tidy === 0 && !tagFilter
-  if (bar.hidden) return
+  // only tags that have a tab open right now
+  const names = allTags().filter((t) => tagCounts[t] || tagFilter === t)
+  bar.hidden = false
   const chip = (label, value, n) => {
     const b = el('button', 'chip', label)
     b.setAttribute('aria-pressed', tagFilter === value)
@@ -752,37 +882,67 @@ function drawTagbar() {
     tagCounts[MONTH] && chip('in a month', MONTH, tagCounts[MONTH])
   ].filter(Boolean)
   if (tidyChips.length || special(tagFilter) && tagFilter !== UNTAGGED) parts.push(el('span', 'label', 'tidy'), ...tidyChips)
+  // tags always show, so there's a way in before the first one exists
+  parts.push(el('span', 'label', 'tags'))
   if (names.length) {
     parts.push(
-      el('span', 'label', 'tags'),
       ...names.map((name) => chip('#' + name, name, tagCounts[name] || 0)),
       chip('untagged', UNTAGGED, tagCounts[UNTAGGED] || 0)
     )
   }
-  // with a tidy filter on, offer to close what it found, asking first
+  parts.push(addTag())
+  // with a filter on, offer to put away what it found, or close it after asking
+  const shelfName = { [UNTAGGED]: 'untagged', [WEEK]: 'not opened in a week', [MONTH]: 'not opened in a month' }
+  const box = el('span', 'act')
+  const away = tagFilter && tagFilter !== DUPES ? closable(inView).filter(reopenable) : []
+  if (away.length && !asking) {
+    const b = el('button', 'do', 'put away ' + (away.length === 1 ? 'this one' : 'these ' + away.length))
+    b.onclick = () => act(() => putAway(away, shelfName[tagFilter] || '#' + tagFilter))
+    box.append(b)
+  }
   if (tagFilter === DUPES || tagFilter === WEEK || tagFilter === MONTH) {
     const doomed = closable(inView)
-    if (doomed.length) {
-      const what = tagFilter === DUPES ? doomed.length + (doomed.length === 1 ? ' extra copy' : ' extra copies') : 'these ' + doomed.length
-      const box = el('span', 'act')
-      if (!asking) {
-        const b = el('button', 'do', 'close ' + what)
-        b.onclick = () => { asking = true; drawTagbar() }
-        box.append(b)
-      } else {
-        const yes = el('button', 'do yes', 'yes, close ' + doomed.length + (doomed.length === 1 ? ' tab' : ' tabs'))
-        const no = el('button', 'do', 'no')
-        yes.onclick = () => {
-          asking = false
-          act(() => api.tabs.remove(doomed.map((t) => t.id)))
-        }
-        no.onclick = () => { asking = false; drawTagbar() }
-        box.append(el('span', 'q', 'sure?'), yes, no)
+    const what = tagFilter === DUPES ? doomed.length + (doomed.length === 1 ? ' extra copy' : ' extra copies') : 'these ' + doomed.length
+    if (doomed.length && !asking) {
+      const b = el('button', 'do', 'close ' + what)
+      b.onclick = () => { asking = true; drawTagbar() }
+      box.append(b)
+    } else if (doomed.length) {
+      const yes = el('button', 'do yes', 'yes, close ' + doomed.length + (doomed.length === 1 ? ' tab' : ' tabs'))
+      const no = el('button', 'do', 'no')
+      yes.onclick = () => {
+        asking = false
+        act(() => api.tabs.remove(doomed.map((t) => t.id)))
       }
-      parts.push(box)
+      no.onclick = () => { asking = false; drawTagbar() }
+      box.append(el('span', 'q', 'sure?'), yes, no)
     }
   }
+  if (box.children.length) parts.push(box)
   bar.replaceChildren(...parts)
+}
+
+// + tag: with a search, tags everything it found. without one, says how
+let hinting = false
+function addTag() {
+  const found = query ? inView.filter((t) => haystack(t).includes(query)) : []
+  if (hinting && !found.length) {
+    return el('span', 'hint', 'right-click a tab, or press t over it')
+  }
+  const b = el('button', 'chip add', found.length ? '+ tag these ' + found.length : '+ tag')
+  b.onclick = (e) => {
+    e.stopPropagation()
+    if (!found.length) {
+      hinting = true
+      drawTagbar()
+      setTimeout(() => { hinting = false; drawTagbar() }, 3000)
+      return
+    }
+    const box = menu.parentElement.getBoundingClientRect()
+    const r = b.getBoundingClientRect()
+    tagEditor(found, '"' + query + '"', r.left - box.left, r.bottom - box.top + 6)
+  }
+  return b
 }
 
 canvas.addEventListener('contextmenu', (e) => {
@@ -798,6 +958,7 @@ $('q').addEventListener('input', (e) => {
   query = e.target.value.trim().toLowerCase()
   draw()
   drawList()
+  drawTagbar()
 })
 addEventListener('keydown', (e) => {
   // keys typed into the tag box belong to it
@@ -807,6 +968,19 @@ addEventListener('keydown', (e) => {
     e.preventDefault()
     const tabs = hover.kind === 'tab' ? [hover.tab] : nodes.filter((n) => n.kind === 'tab' && links.some((l) => l.a === hover.id && l.b === n.id)).map((n) => n.tab)
     tagEditor(tabs, hover.kind === 'tab' ? hover.tab.title || hover.host : hover.label, hover.x * k + tx + 12, hover.y * k + ty + 12)
+    return
+  }
+  // arrow keys walk the graph, enter goes to the tab
+  const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+  if (dir && view === 'graph' && document.activeElement !== $('q') && menu.hidden) {
+    e.preventDefault()
+    step(dir)
+    return
+  }
+  if (e.key === 'Enter' && keyed && hover && document.activeElement !== $('q') && menu.hidden) {
+    e.preventDefault()
+    if (hover.kind === 'tab') act(() => goTo(hover.tab))
+    else openMenu(hover, hover.x * k + tx + 12, hover.y * k + ty + 12)
     return
   }
   if (e.key === '/' && document.activeElement !== $('q')) {
@@ -826,11 +1000,46 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     $('q').value = ''
     query = ''
+    if (keyed) { hover = null; keyed = false; peek.hidden = true }
     $('q').blur()
     draw()
     drawList()
+    drawTagbar()
   }
 })
+
+// the next node in a direction: nearest ahead, preferring ones straight ahead
+function step(dir) {
+  const start = hover || nodes.find((n) => n.kind === 'tab' && n.tab.active) || nodes.find((n) => n.kind === 'tab')
+  if (!start) return
+  let best = hover ? null : start
+  let score = Infinity
+  if (hover) {
+    for (const n of nodes) {
+      if (n === hover || n.kind === 'win') continue
+      if (query && n.kind === 'tab' && !matches(n)) continue
+      const dx = n.x - hover.x, dy = n.y - hover.y
+      const ahead = dx * dir[0] + dy * dir[1]
+      if (ahead <= 1) continue
+      const aside = Math.abs(dx * dir[1] - dy * dir[0])
+      const s = ahead + aside * 2.5
+      if (s < score) { score = s; best = n }
+    }
+  }
+  if (!best) return
+  hover = best
+  keyed = true
+  // keep it on screen
+  let sx = best.x * k + tx, sy = best.y * k + ty
+  if (sx < 40 || sx > w - 40 || sy < 40 || sy > h - 60) {
+    tx += w / 2 - sx
+    ty += h / 2 - sy
+    sx = w / 2
+    sy = h / 2
+  }
+  draw()
+  showPeek(best, sx, sy)
+}
 
 // the part of an address after the website, for the list
 function path(url) {
@@ -851,32 +1060,66 @@ function el(tag, cls, text) {
   return e
 }
 
+// a tab as a row, for the list and the timeline
+function rowFor(t, where) {
+  const row = el('div', 'row' + (t.active ? ' active' : '') + (t.discarded ? ' asleep' : ''))
+  const go = el('button', 'go')
+  go.title = t.url || ''
+  // ▸ marks the tab showing in its window
+  go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', where != null ? where : path(t.url)))
+  const flags = [...tagsOf(t).map((x) => '#' + x), dupes[keyOf(t.url)] > 1 && dupes[keyOf(t.url)] + '×', ago(t), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
+  go.append(el('span', 'flags', flags))
+  go.onclick = () => act(() => goTo(t))
+  const x = el('button', 'x', '×')
+  x.setAttribute('aria-label', 'close ' + (t.title || 'tab'))
+  x.onclick = () => act(() => api.tabs.remove(t.id))
+  row.oncontextmenu = (e) => {
+    e.preventDefault()
+    const box = list.parentElement.getBoundingClientRect()
+    openMenu(index['t' + t.id], e.clientX - box.left, e.clientY - box.top)
+  }
+  row.append(go, x)
+  return row
+}
+
+function groupHead(name, count, hue, fav) {
+  const head = el('div', 'ghead')
+  if (hue) {
+    const sw = el('span', 'swatch')
+    sw.style.background = hue
+    head.append(sw)
+  }
+  if (fav) {
+    const img = el('img')
+    img.alt = ''
+    img.src = fav
+    img.onerror = () => img.replaceWith(el('span', 'noicon'))
+    head.append(img)
+  } else if (fav !== undefined) {
+    head.append(el('span', 'noicon'))
+  }
+  head.append(el('span', 'name', name), el('span', 'n', count))
+  return head
+}
+
+// the rows views share the list box: grouped like the graph, by time, or the shelf
 function drawList() {
-  if (view !== 'list') return
+  if (view === 'graph') return
+  const inner = view === 'time' ? timeline() : view === 'shelf' ? shelfView() : grouped()
+  const top = list.scrollTop
+  list.replaceChildren(inner)
+  list.scrollTop = top
+}
+
+function grouped() {
   const inner = el('div', 'inner')
   const groups = shown.slice().sort((a, b) => b.tabs.length - a.tabs.length || a.host.localeCompare(b.host))
   for (const g of groups) {
     const tabs = g.tabs.filter((t) => !query || haystack(t).includes(query))
     if (!tabs.length) continue
     const group = el('div', 'group')
-    const head = el('div', 'ghead')
-    if (pastel) {
-      const sw = el('span', 'swatch')
-      sw.style.background = tint(g.host)
-      head.append(sw)
-    }
-    const fav = g.tabs.find((t) => t.favIconUrl && !t.favIconUrl.startsWith('chrome:'))
-    if (fav) {
-      const img = el('img')
-      img.alt = ''
-      img.src = fav.favIconUrl
-      img.onerror = () => img.replaceWith(el('span', 'noicon'))
-      head.append(img)
-    } else {
-      head.append(el('span', 'noicon'))
-    }
-    head.append(el('span', 'name', g.host + (g.win ? ' · window ' + g.win : '')))
-    head.append(el('span', 'n', g.tabs.length > 1 ? g.tabs.length + ' tabs' : ''))
+    const fav = groupBy === 'site' ? g.tabs.find((t) => t.favIconUrl && !t.favIconUrl.startsWith('chrome:')) : null
+    const head = groupHead(g.host + (g.win ? ' · window ' + g.win : ''), g.tabs.length > 1 ? g.tabs.length + ' tabs' : '', pastel && tint(g.host), groupBy === 'site' ? (fav ? fav.favIconUrl : '') : undefined)
     if (g.tabs.length > 1) {
       const all = el('button', '', 'close all')
       const ids = g.tabs.map((t) => t.id)
@@ -889,48 +1132,137 @@ function drawList() {
       }
     }
     group.append(head)
-    for (const t of tabs) {
-      const row = el('div', 'row' + (t.active ? ' active' : '') + (t.discarded ? ' asleep' : ''))
-      const go = el('button', 'go')
-      go.title = t.url || ''
-      // ▸ marks the tab showing in its window
-      go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', path(t.url)))
-      const flags = [...tagsOf(t).map((x) => '#' + x), dupes[keyOf(t.url)] > 1 && dupes[keyOf(t.url)] + '×', ago(t), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
-      go.append(el('span', 'flags', flags))
-      go.onclick = () => act(() => goTo(t))
-      const x = el('button', 'x', '×')
-      x.setAttribute('aria-label', 'close ' + (t.title || 'tab'))
-      x.onclick = () => act(() => api.tabs.remove(t.id))
-      row.oncontextmenu = (e) => {
-        e.preventDefault()
-        const box = list.parentElement.getBoundingClientRect()
-        openMenu(index['t' + t.id], e.clientX - box.left, e.clientY - box.top)
+    for (const t of tabs) group.append(rowFor(t))
+    inner.append(group)
+  }
+  if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : 'no other tabs are open.'))
+  return inner
+}
+
+// the timeline: the same tabs by when you last looked at them, newest first
+function timeline() {
+  const inner = el('div', 'inner')
+  const midnight = new Date().setHours(0, 0, 0, 0)
+  const when = (t) => {
+    if (t.active || !t.lastAccessed) return 'open now'
+    if (t.lastAccessed >= midnight) return 'today'
+    if (t.lastAccessed >= midnight - DAY) return 'yesterday'
+    if (t.lastAccessed >= midnight - 6 * DAY) return 'this week'
+    if (t.lastAccessed >= midnight - 13 * DAY) return 'last week'
+    if (t.lastAccessed >= midnight - 30 * DAY) return 'this month'
+    return 'longer ago'
+  }
+  const order = ['open now', 'today', 'yesterday', 'this week', 'last week', 'this month', 'longer ago']
+  const tabs = inView.filter((t) => !query || haystack(t).includes(query)).sort((a, b) => b.active - a.active || (b.lastAccessed || 0) - (a.lastAccessed || 0))
+  const buckets = {}
+  for (const t of tabs) (buckets[when(t)] = buckets[when(t)] || []).push(t)
+  for (const name of order) {
+    const list = buckets[name]
+    if (!list) continue
+    const group = el('div', 'group')
+    group.append(groupHead(name, list.length + (list.length === 1 ? ' tab' : ' tabs')))
+    for (const t of list) group.append(rowFor(t, site(t.url)))
+    inner.append(group)
+  }
+  if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : 'no other tabs are open.'))
+  return inner
+}
+
+// the shelf: everything put away, newest first. open one, open them all, or let it go
+let letting = null
+function shelfView() {
+  const inner = el('div', 'inner')
+  const day = (at) => {
+    const d = Math.floor((Date.now() - at) / DAY)
+    return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? d + ' days ago' : new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  }
+  const keepShelves = () => {
+    shelves = shelves.filter((x) => x.items.length)
+    save({ shelves })
+    drawList()
+    setShelfCount()
+  }
+  for (const shelf of shelves) {
+    const items = shelf.items.filter((x) => !query || (x.title + ' ' + x.url).toLowerCase().includes(query))
+    if (!items.length) continue
+    const group = el('div', 'group')
+    const head = groupHead(shelf.name, shelf.items.length + (shelf.items.length === 1 ? ' tab · ' : ' tabs · ') + day(shelf.at || 0), pastel && tint(shelf.name))
+    if (letting === shelf.id) {
+      const yes = el('button', '', 'yes, let go')
+      yes.onclick = () => { shelf.items = []; letting = null; keepShelves() }
+      const no = el('button', '', 'no')
+      no.onclick = () => { letting = null; drawList() }
+      head.append(el('span', 'q', 'sure?'), yes, no)
+    } else {
+      const open = el('button', '', 'open all')
+      open.onclick = async () => {
+        for (const x of shelf.items) await api.tabs.create({ url: x.url, active: false }).catch(() => {})
+        shelf.items = []
+        keepShelves()
       }
-      row.append(go, x)
+      const drop = el('button', '', 'let go')
+      drop.onclick = () => { letting = shelf.id; drawList() }
+      head.append(open, drop)
+    }
+    group.append(head)
+    for (const x of items) {
+      const row = el('div', 'row')
+      const go = el('button', 'go')
+      go.title = x.url
+      go.append(el('span', 'mark', ''), el('span', 'title', x.title || x.url), el('span', 'path', site(x.url)))
+      // opening one takes it off the shelf
+      go.onclick = async () => {
+        await api.tabs.create({ url: x.url }).catch(() => {})
+        shelf.items = shelf.items.filter((y) => y !== x)
+        keepShelves()
+      }
+      const drop = el('button', 'x', '×')
+      drop.setAttribute('aria-label', 'take ' + (x.title || 'it') + ' off the shelf')
+      drop.onclick = () => { shelf.items = shelf.items.filter((y) => y !== x); keepShelves() }
+      row.append(go, drop)
       group.append(row)
     }
     inner.append(group)
   }
-  if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : 'no other tabs are open.'))
-  const top = list.scrollTop
-  list.replaceChildren(inner)
-  list.scrollTop = top
+  if (!inner.children.length) inner.append(el('p', 'none', query ? 'nothing on the shelf matches that search.' : 'nothing put away yet. right-click a tab or a website and choose put away.'))
+  return inner
 }
 
-// switching between graph and list. the choice is remembered
+function setShelfCount() {
+  const n = shelves.reduce((sum, x) => sum + x.items.length, 0)
+  $('view-shelf').textContent = n ? 'shelf ' + n : 'shelf'
+}
+
+// switching views. the choice is remembered
+const VIEWS = ['graph', 'list', 'time', 'shelf']
 function setView(next) {
+  if (next !== view) list.scrollTop = 0
   view = next
   canvas.hidden = view !== 'graph'
   $('legend').hidden = view !== 'graph'
-  list.hidden = view !== 'list'
-  if (view === 'list') $('empty').hidden = true
+  list.hidden = view === 'graph'
+  if (view !== 'graph') $('empty').hidden = true
+  // grouping only means something in the graph and the list
+  $('group').hidden = view === 'time' || view === 'shelf'
   peek.hidden = true
   closeMenu()
-  $('view-graph').setAttribute('aria-pressed', view === 'graph')
-  $('view-list').setAttribute('aria-pressed', view === 'list')
+  for (const v of VIEWS) $('view-' + v).setAttribute('aria-pressed', view === v)
   try { localStorage.setItem('tab-graph-view', view) } catch (err) {}
   drawList()
 }
+
+// gather tabs by website or by tag
+function setGroup(next) {
+  groupBy = next
+  $('group-site').setAttribute('aria-pressed', groupBy === 'site')
+  $('group-tag').setAttribute('aria-pressed', groupBy === 'tag')
+  try { localStorage.setItem('tab-graph-group', groupBy) } catch (err) {}
+  closeMenu()
+  resettle = true
+  if (!first) refresh()
+}
+$('group-site').onclick = () => setGroup('site')
+$('group-tag').onclick = () => setGroup('tag')
 // night or paper, ink or pastel. both remembered
 function setLook(theme, color) {
   const root = document.documentElement
@@ -964,8 +1296,7 @@ function setScope(next) {
 $('scope-loose').onclick = () => setScope('loose')
 $('scope-all').onclick = () => setScope('all')
 
-$('view-graph').onclick = () => setView('graph')
-$('view-list').onclick = () => setView('list')
+for (const v of VIEWS) $('view-' + v).onclick = () => setView(v)
 list.addEventListener('scroll', closeMenu)
 addEventListener('pointerdown', (e) => {
   if (!menu.hidden && !menu.contains(e.target)) closeMenu()
@@ -999,7 +1330,8 @@ async function refresh() {
   tagCounts[DUPES] = scoped.filter((t) => dupes[keyOf(t.url)] > 1).length
   tagCounts[WEEK] = scoped.filter((t) => untouched(t, 7)).length
   tagCounts[MONTH] = scoped.filter((t) => untouched(t, 30)).length
-  if (special(tagFilter) && tagFilter !== UNTAGGED && !tagCounts[tagFilter]) { tagFilter = null; asking = false }
+  // a filter with nothing left in it falls away
+  if (tagFilter && !tagCounts[tagFilter]) { tagFilter = null; asking = false }
   const kept = scoped.filter(passes)
   inView = kept
   build(kept)
@@ -1040,16 +1372,23 @@ async function start() {
     selfId = me ? me.id : null
   } catch (err) {}
   try {
-    if (localStorage.getItem('tab-graph-view') === 'list') setView('list')
+    const saved = localStorage.getItem('tab-graph-view')
+    setView(VIEWS.includes(saved) ? saved : 'graph')
+    if (localStorage.getItem('tab-graph-group') === 'tag') setGroup('tag')
     setLook(localStorage.getItem('tab-graph-theme') === 'paper' ? 'paper' : 'night', localStorage.getItem('tab-graph-color') === 'pastel' ? 'pastel' : 'ink')
     if (localStorage.getItem('tab-graph-scope') === 'all') setScope('all')
   } catch (err) {}
-  await loadTags()
+  if (side) document.body.classList.add('side')
+  await loadSaved()
+  setShelfCount()
   await refresh()
-  // tags changed in another tab graph tab show up here too
+  // changes made in another tab graph, or the sidebar, show up here too
   if (store && api.storage.onChanged) {
     api.storage.onChanged.addListener((change) => {
-      if (change.tags) { tags = change.tags.newValue || {}; later() }
+      if (change.tags) tags = change.tags.newValue || {}
+      if (change.shelves) { shelves = change.shelves.newValue || []; setShelfCount() }
+      if (change.autosleep) autosleep = !!change.autosleep.newValue
+      later()
     })
   }
   for (const name of ['onCreated', 'onRemoved', 'onUpdated', 'onActivated', 'onAttached', 'onDetached', 'onReplaced']) {

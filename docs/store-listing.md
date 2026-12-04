@@ -26,14 +26,17 @@ your window sits in the middle. every website you have a few tabs open on become
 - tag tabs, then filter to one tag, or to the untagged ones still waiting to be sorted
 - find duplicate tabs and close the extra copies
 - find tabs you haven't opened in a week or a month, and close them in one go
+- put tabs away on a shelf to open again later
+- put tabs you haven't opened in a week to sleep, automatically
+- point at a tab to light up the trail it came from, and copy that trail as a list of links
 
-prefer rows? switch to the list view for the same tabs grouped by website, with a close button on each.
+prefer rows? switch to the list for the same tabs grouped by website, or the timeline to see them by when you last opened them. gather them by tag instead of website, use the arrow keys to walk the graph, or keep it open in the sidebar.
 
 it's drawn like e-ink, in a dark night theme or a light paper one, with an optional pastel mode that gives every website its own soft colour.
 
 **made for zen, works in firefox.** in zen, extensions can only see the workspace you're in, so tab graph shows that one.
 
-**private.** it reads tab titles and addresses to draw the graph, keeps your tags in your browser, and nothing leaves it.
+**private.** it reads tab titles and addresses to draw the graph, keeps your tags and shelf in your browser, and nothing leaves it.
 
 ## categories
 

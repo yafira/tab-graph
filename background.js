@@ -11,3 +11,18 @@ browser.action.onClicked.addListener(async () => {
     await browser.tabs.create({ url: page })
   }
 })
+
+// sleep tabs nobody has opened in a week, if that's switched on.
+// sleeping keeps the tab but frees its memory, it wakes up when you click it
+const WEEK = 7 * 86400000
+async function sleepOld() {
+  const { autosleep } = await browser.storage.local.get('autosleep')
+  if (!autosleep) return
+  const tabs = await browser.tabs.query({ discarded: false })
+  const old = tabs.filter((t) => !t.active && !t.pinned && !t.audible && t.lastAccessed && Date.now() - t.lastAccessed > WEEK && !t.url.startsWith(page))
+  if (old.length) await browser.tabs.discard(old.map((t) => t.id)).catch(() => {})
+}
+browser.alarms.create('sleep', { periodInMinutes: 60 })
+browser.alarms.onAlarm.addListener((a) => { if (a.name === 'sleep') sleepOld() })
+browser.storage.onChanged.addListener((change) => { if (change.autosleep) sleepOld() })
+browser.runtime.onStartup.addListener(sleepOld)
