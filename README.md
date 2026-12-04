@@ -19,7 +19,7 @@ it's drawn like e-ink: **night** (the default) or **paper**, switched at the top
 
 ## tags
 
-right-click a tab and choose **tag…**, or hover it and press **t**. tick a tag on or off, or type a new one and press enter. right-click a website hub to tag all its tabs at once.
+right-click a tab and choose **tag…**, or hover it and press **t**. tick a tag on or off, or type a new one and press enter. right-click a website hub to tag all its tabs at once. or search for something and press **+ tag these** in the tags row to tag everything it found.
 
 tagged tabs get a small square on the graph and show their tags in the list. the row of tags under the header filters to one tag, or to **untagged** to find what still needs sorting. search finds tags too: type `#zines`.
 
