@@ -62,6 +62,56 @@ let tags = {}
 let tagFilter = null
 const UNTAGGED = ' untagged'
 const keyOf = (url) => (url || '').split('#')[0]
+
+// tidying. the special filters start with a space so they can never clash with a tag
+const DUPES = ' duplicates'
+const WEEK = ' week'
+const MONTH = ' month'
+const special = (f) => f && f.startsWith(' ')
+const DAY = 86400000
+const age = (t) => (t.lastAccessed ? Date.now() - t.lastAccessed : 0)
+let dupes = {}
+
+// how long since a tab was last looked at, short: 3d, 2w, 4mo
+function ago(t) {
+  const d = age(t) / DAY
+  if (!t.lastAccessed || d < 1) return ''
+  if (d < 7) return Math.floor(d) + 'd'
+  if (d < 60) return Math.floor(d / 7) + 'w'
+  return Math.floor(d / 30) + 'mo'
+}
+
+function untouched(t, days) {
+  return !t.active && t.lastAccessed && age(t) > days * DAY
+}
+
+// which tabs a filter keeps
+function passes(t) {
+  if (!tagFilter) return true
+  if (tagFilter === UNTAGGED) return !tagsOf(t).length
+  if (tagFilter === DUPES) return (dupes[keyOf(t.url)] || 0) > 1
+  if (tagFilter === WEEK) return untouched(t, 7)
+  if (tagFilter === MONTH) return untouched(t, 30)
+  return tagsOf(t).includes(tagFilter)
+}
+
+// what the tidy button would close. never a pinned tab or one that's showing
+function closable(tabs) {
+  if (tagFilter === DUPES) {
+    const groups = {}
+    for (const t of tabs) (groups[keyOf(t.url)] = groups[keyOf(t.url)] || []).push(t)
+    const out = []
+    for (const list of Object.values(groups)) {
+      // keep the pinned one, else the one showing, else the one used most recently
+      list.sort((a, b) => b.pinned - a.pinned || b.active - a.active || (b.lastAccessed || 0) - (a.lastAccessed || 0))
+      out.push(...list.slice(1).filter((t) => !t.pinned && !t.active))
+    }
+    return out
+  }
+  return tabs.filter((t) => !t.pinned && !t.active)
+}
+let inView = []
+let asking = false
 const tagsOf = (t) => tags[keyOf(t.url)] || []
 
 async function loadTags() {
@@ -102,7 +152,7 @@ function setTag(tabs, tag, on) {
   }
   saveTags()
   // a filter on a tag nobody has any more falls away
-  if (tagFilter && tagFilter !== UNTAGGED && !allTags().includes(tagFilter)) tagFilter = null
+  if (tagFilter && !special(tagFilter) && !allTags().includes(tagFilter)) tagFilter = null
   refresh()
 }
 
@@ -316,7 +366,13 @@ function draw() {
     const hot = n === hover
     const found = matches(n)
     const faded = query && n.kind === 'tab' && !found
-    ctx.globalAlpha = faded ? 0.25 : 1
+    // tabs left alone for a long time fade, unless that's what you're looking at
+    let fade = 1
+    if (n.kind === 'tab' && !hot && !found && tagFilter !== WEEK && tagFilter !== MONTH) {
+      if (untouched(n.tab, 30)) fade = 0.35
+      else if (untouched(n.tab, 7)) fade = 0.6
+    }
+    ctx.globalAlpha = faded ? 0.25 : fade
 
     const lit = hot || found
     const hue = pastel && n.host ? tint(n.host) : null
@@ -443,7 +499,12 @@ function showPeek(n, px, py) {
   } else {
     title.textContent = n.tab.title || 'untitled'
     const tl = tagsOf(n.tab)
-    sub.textContent = clip((n.tab.url || '').replace(/^https?:\/\/(www\.)?/, ''), 70) + (tl.length ? '  ' + tl.map((x) => '#' + x).join(' ') : '')
+    const extra = [
+      ...tl.map((x) => '#' + x),
+      dupes[keyOf(n.tab.url)] > 1 && 'open ' + dupes[keyOf(n.tab.url)] + '×',
+      ago(n.tab) && 'last opened ' + ago(n.tab) + ' ago'
+    ].filter(Boolean)
+    sub.textContent = clip((n.tab.url || '').replace(/^https?:\/\/(www\.)?/, ''), 70) + (extra.length ? '  ' + extra.join(' · ') : '')
   }
   peek.hidden = false
   peek.style.left = Math.max(8, Math.min(px + 14, w - peek.offsetWidth - 8)) + 'px'
@@ -666,27 +727,62 @@ let tagCounts = {}
 function drawTagbar() {
   const bar = $('tagbar')
   const names = allTags()
-  bar.hidden = names.length === 0
+  const tidy = (tagCounts[DUPES] || 0) + (tagCounts[WEEK] || 0)
+  bar.hidden = names.length === 0 && tidy === 0 && !tagFilter
   if (bar.hidden) return
   const chip = (label, value, n) => {
     const b = el('button', 'chip', label)
     b.setAttribute('aria-pressed', tagFilter === value)
     if (n != null) b.append(el('span', 'n', ' ' + n))
-    if (pastel && value && value !== UNTAGGED) b.style.setProperty('--tag', tint(value))
+    if (pastel && value && !special(value)) b.style.setProperty('--tag', tint(value))
     b.onclick = () => {
       tagFilter = tagFilter === value ? null : value
+      asking = false
       resettle = true
       closeMenu()
       refresh()
     }
     return b
   }
-  bar.replaceChildren(
-    el('span', 'label', 'tags'),
-    chip('everything', null),
-    ...names.map((name) => chip('#' + name, name, tagCounts[name] || 0)),
-    chip('untagged', UNTAGGED, tagCounts[UNTAGGED] || 0)
-  )
+  const parts = [chip('everything', null)]
+  // tidy: only the ones that have something in them
+  const tidyChips = [
+    tagCounts[DUPES] && chip('duplicates', DUPES, tagCounts[DUPES]),
+    tagCounts[WEEK] && chip('not opened in a week', WEEK, tagCounts[WEEK]),
+    tagCounts[MONTH] && chip('in a month', MONTH, tagCounts[MONTH])
+  ].filter(Boolean)
+  if (tidyChips.length || special(tagFilter) && tagFilter !== UNTAGGED) parts.push(el('span', 'label', 'tidy'), ...tidyChips)
+  if (names.length) {
+    parts.push(
+      el('span', 'label', 'tags'),
+      ...names.map((name) => chip('#' + name, name, tagCounts[name] || 0)),
+      chip('untagged', UNTAGGED, tagCounts[UNTAGGED] || 0)
+    )
+  }
+  // with a tidy filter on, offer to close what it found, asking first
+  if (tagFilter === DUPES || tagFilter === WEEK || tagFilter === MONTH) {
+    const doomed = closable(inView)
+    if (doomed.length) {
+      const what = tagFilter === DUPES ? doomed.length + (doomed.length === 1 ? ' extra copy' : ' extra copies') : 'these ' + doomed.length
+      const box = el('span', 'act')
+      if (!asking) {
+        const b = el('button', 'do', 'close ' + what)
+        b.onclick = () => { asking = true; drawTagbar() }
+        box.append(b)
+      } else {
+        const yes = el('button', 'do yes', 'yes, close ' + doomed.length + (doomed.length === 1 ? ' tab' : ' tabs'))
+        const no = el('button', 'do', 'no')
+        yes.onclick = () => {
+          asking = false
+          act(() => api.tabs.remove(doomed.map((t) => t.id)))
+        }
+        no.onclick = () => { asking = false; drawTagbar() }
+        box.append(el('span', 'q', 'sure?'), yes, no)
+      }
+      parts.push(box)
+    }
+  }
+  bar.replaceChildren(...parts)
 }
 
 canvas.addEventListener('contextmenu', (e) => {
@@ -799,7 +895,7 @@ function drawList() {
       go.title = t.url || ''
       // ▸ marks the tab showing in its window
       go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', path(t.url)))
-      const flags = [...tagsOf(t).map((x) => '#' + x), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
+      const flags = [...tagsOf(t).map((x) => '#' + x), dupes[keyOf(t.url)] > 1 && dupes[keyOf(t.url)] + '×', ago(t), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
       go.append(el('span', 'flags', flags))
       go.onclick = () => act(() => goTo(t))
       const x = el('button', 'x', '×')
@@ -897,10 +993,19 @@ async function refresh() {
     if (!tl.length) tagCounts[UNTAGGED] = (tagCounts[UNTAGGED] || 0) + 1
     for (const tag of tl) tagCounts[tag] = (tagCounts[tag] || 0) + 1
   }
-  const kept = !tagFilter ? scoped : scoped.filter((t) => (tagFilter === UNTAGGED ? !tagsOf(t).length : tagsOf(t).includes(tagFilter)))
+  // pages open more than once, and tabs left alone a while
+  dupes = {}
+  for (const t of scoped) dupes[keyOf(t.url)] = (dupes[keyOf(t.url)] || 0) + 1
+  tagCounts[DUPES] = scoped.filter((t) => dupes[keyOf(t.url)] > 1).length
+  tagCounts[WEEK] = scoped.filter((t) => untouched(t, 7)).length
+  tagCounts[MONTH] = scoped.filter((t) => untouched(t, 30)).length
+  if (special(tagFilter) && tagFilter !== UNTAGGED && !tagCounts[tagFilter]) { tagFilter = null; asking = false }
+  const kept = scoped.filter(passes)
+  inView = kept
   build(kept)
   drawTagbar()
-  if (tagFilter) $('counts').textContent += ' · ' + (tagFilter === UNTAGGED ? 'untagged' : '#' + tagFilter)
+  const names = { [UNTAGGED]: 'untagged', [DUPES]: 'duplicates', [WEEK]: 'not opened in a week', [MONTH]: 'not opened in a month' }
+  if (tagFilter) $('counts').textContent += ' · ' + (names[tagFilter] || '#' + tagFilter)
   // say what's being left out, so it's clear the filter is doing something
   const pinned = tabs.filter((t) => t.pinned).length
   const grouped = tabs.filter((t) => !t.pinned && t.groupId != null && t.groupId !== NO_GROUP).length

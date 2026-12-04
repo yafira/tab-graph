@@ -25,6 +25,15 @@ tagged tabs get a small square on the graph and show their tags in the list. the
 
 tags are saved by page address, so they come back after a restart, or when you reopen the page.
 
+## tidying
+
+the same row has a **tidy** part that only shows up when there's something to tidy:
+
+- **duplicates**: the same page open more than once. pick it and press **close N extra copies**. it keeps the copy you're on, a pinned one, or the one you opened last
+- **not opened in a week** and **in a month**: tabs you haven't looked at in a while. pick one and press **close these N**
+
+both ask "sure?" first, and never close a pinned tab or the one you're on. on the graph, tabs you haven't opened in a week fade a little, and after a month they fade more. the list shows how long ago each one was opened.
+
 by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **all tabs** to see everything.
 
 ![the list view](docs/list.png)
@@ -67,6 +76,8 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] open a second window: it gets its own centre
 - [ ] switch zen workspaces and check what shows up
 - [ ] tag a tab, filter by that tag, then restart zen and check the tag is still there
+- [ ] open the same page twice, pick duplicates, close the extra copy
+- [ ] pick not opened in a week, press close, then press no
 - [ ] try night, paper and pastel
 
 if something breaks, click "inspect" next to tab graph on the `about:debugging` page and look at the console for errors.

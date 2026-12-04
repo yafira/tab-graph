@@ -308,3 +308,17 @@ canvas.grabbing { cursor: grabbing; }
 }
 .menu .newtag::placeholder { color: var(--muted); }
 .menu .newtag:focus { outline: none; border-bottom-color: var(--ink); }
+
+/* tidy: the close button for what a filter found, and its are-you-sure */
+.tagbar .act { display: inline-flex; align-items: baseline; gap: 12px; margin-left: auto; }
+.tagbar .q { color: var(--muted); }
+.tagbar .do {
+  padding: 2px 8px;
+  background: none;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.tagbar .do:hover, .tagbar .do.yes { background: var(--ink); color: var(--bg); }

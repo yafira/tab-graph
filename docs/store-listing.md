@@ -24,6 +24,8 @@ your window sits in the middle. every website you have a few tabs open on become
 - reopen the last tab you closed
 - press / to search, and matching tabs light up
 - tag tabs, then filter to one tag, or to the untagged ones still waiting to be sorted
+- find duplicate tabs and close the extra copies
+- find tabs you haven't opened in a week or a month, and close them in one go
 
 prefer rows? switch to the list view for the same tabs grouped by website, with a close button on each.
 
