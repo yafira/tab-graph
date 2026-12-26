@@ -71,6 +71,7 @@ right-click empty space and choose **open in the sidebar** to keep tab graph nex
 - `t` over a tab or website: edit its tags
 - `/` to search, escape to clear. works in both views
 - drag to move things around, scroll to zoom
+- `0`, or double-click empty space: see the whole graph again
 
 ## install
 
@@ -95,6 +96,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] hover a tab and press delete
 - [ ] switch to list, close a tab with ×, switch back
 - [ ] press / and search for a site
+- [ ] zoom in, then press 0 to see the whole graph again
 - [ ] open a second window: it gets its own centre
 - [ ] switch zen workspaces and check what shows up
 - [ ] tag a tab, filter by that tag, then restart zen and check the tag is still there

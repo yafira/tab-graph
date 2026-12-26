@@ -20,6 +20,8 @@ let raf = 0
 let hover = null
 let query = ''
 let fitted = false
+// true once you pan, zoom or drag. until then the graph keeps itself in frame
+let touched = false
 let selfId = null
 const ownPage = api && api.runtime && api.runtime.getURL ? api.runtime.getURL('graph.html') : location.href
 let shown = []
@@ -209,6 +211,7 @@ function build(tabs) {
       x: prev ? prev.x : (near ? near.x : 0) + Math.cos(a) * spread,
       y: prev ? prev.y : (near ? near.y : 0) + Math.sin(a) * spread,
       vx: 0, vy: 0,
+      slot: prev ? prev.slot : 0,
       ...props
     }
     nodes.push(node)
@@ -234,6 +237,10 @@ function build(tabs) {
     ;(groups[key] = groups[key] || []).push(t)
   }
 
+  // the more one-tab websites there are, the more room the rings get
+  const lone = {}
+  for (const list of Object.values(groups)) if (list.length === 1) lone[list[0].windowId] = (lone[list[0].windowId] || 0) + 1
+
   let sites = 0
   shown = []
   for (const key in groups) {
@@ -245,7 +252,7 @@ function build(tabs) {
       sites += 1
       const fav = list.find((t) => t.favIconUrl)
       parent = add('s' + key, win, 160, { kind: 'site', r: 11, charge: 40, label: host, host, fav: groupBy === 'site' && fav && fav.favIconUrl, count: list.length })
-      links.push({ a: win.id, b: parent.id, kind: 'spoke', len: 130 + 9 * Math.sqrt(list.length) })
+      links.push({ a: win.id, b: parent.id, kind: 'spoke', len: 130 + 9 * Math.sqrt(list.length) + Math.min(150, 4 * (lone[list[0].windowId] || 0)) })
     }
     shown.push({ key, host, tabs: list, hub: list.length > 1 ? 's' + key : null, win: windows.length > 1 ? windows.indexOf(list[0].windowId) + 1 : 0 })
     for (const t of list) {
@@ -255,7 +262,7 @@ function build(tabs) {
         r: alone ? 4.5 : 3.5, charge: alone ? 22 : 12,
         label: alone ? host : ''
       })
-      links.push({ a: parent.id, b: 't' + t.id, kind: alone ? 'spoke' : 'leaf', len: alone ? 95 : 26 + 5 * Math.sqrt(list.length) })
+      links.push({ a: parent.id, b: 't' + t.id, kind: alone ? 'spoke' : 'leaf', len: alone ? 95 + Math.min(70, 2 * lone[t.windowId]) : 26 + 5 * Math.sqrt(list.length) })
     }
   }
 
@@ -299,7 +306,13 @@ function build(tabs) {
   $('empty').hidden = tabs.length > 0 || view !== 'graph'
 }
 
+// how much wider than tall the graph should settle, to suit the window it's in
+function stretch() {
+  return w && h ? Math.sqrt(Math.min(2, Math.max(0.6, w / h))) : 1
+}
+
 function tick() {
+  const wide = stretch()
   for (let i = 0; i < nodes.length; i++) {
     const a = nodes[i]
     for (let j = i + 1; j < nodes.length; j++) {
@@ -321,8 +334,10 @@ function tick() {
     const a = index[l.a], b = index[l.b]
     const dx = b.x - a.x, dy = b.y - a.y
     const d = Math.sqrt(dx * dx + dy * dy) || 1
+    // lines from the middle are measured in an oval, so the rings fill a wide window
+    const far = l.kind === 'spoke' ? Math.hypot(dx / wide, dy * wide) : d
     // opener lines only tug gently so they don't pull sites apart
-    const pull = (d - l.len) * (l.kind === 'thread' || l.kind === 'also' ? 0.004 : l.kind === 'leaf' ? 0.08 : 0.03)
+    const pull = (far - l.len) * (l.kind === 'thread' || l.kind === 'also' ? 0.004 : l.kind === 'leaf' ? 0.08 : 0.03)
     const fx = (dx / d) * pull, fy = (dy / d) * pull
     a.vx += fx; a.vy += fy
     b.vx -= fx; b.vy -= fy
@@ -330,8 +345,8 @@ function tick() {
   for (const n of nodes) {
     // windows stay put and everything settles around them
     if (n.held || n.kind === 'win') { n.vx = 0; n.vy = 0; continue }
-    n.vx -= n.x * 0.002
-    n.vy -= n.y * 0.002
+    n.vx -= n.x * 0.002 / wide
+    n.vy -= n.y * 0.002 * wide
     n.vx *= 0.8; n.vy *= 0.8
     // a speed limit, so nothing can fly off the screen
     const speed = Math.hypot(n.vx, n.vy)
@@ -345,6 +360,7 @@ const MAX_STEP = 30
 
 // run the layout to rest in one go, then frame it. used on open and after switching tabs
 function settle() {
+  touched = false
   const rounds = nodes.length > 300 ? 250 : 400
   for (let i = 0; i < rounds; i++) tick()
   // an empty graph has nothing to frame yet, so the first tab to show up gets framed instead
@@ -352,16 +368,26 @@ function settle() {
   draw()
 }
 
-function fit() {
+// ease moves part of the way there, for following along while things settle
+function fit(ease = 1) {
   if (!nodes.length) return
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const n of nodes) {
     x0 = Math.min(x0, n.x - 60); x1 = Math.max(x1, n.x + 60)
     y0 = Math.min(y0, n.y - 20); y1 = Math.max(y1, n.y + 40)
   }
-  k = Math.min((w - 24) / (x1 - x0), (h - 44) / (y1 - y0), 1.6)
-  tx = w / 2 - ((x0 + x1) / 2) * k
-  ty = h / 2 - 10 - ((y0 + y1) / 2) * k
+  const nk = Math.min((w - 24) / (x1 - x0), (h - 44) / (y1 - y0), 1.6)
+  k += (nk - k) * ease
+  tx += (w / 2 - ((x0 + x1) / 2) * nk - tx) * ease
+  ty += (h / 2 - 10 - ((y0 + y1) / 2) * nk - ty) * ease
+}
+
+// put the whole graph back in view
+function reframe() {
+  touched = false
+  peek.hidden = true
+  fit()
+  draw()
 }
 
 function matches(n) {
@@ -452,12 +478,11 @@ function draw() {
   }
   ctx.setLineDash([])
 
-  // labels are departure mono at 11 pixels on screen, the size it was drawn for
-  const size = 11 / k
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'top'
   ctx.lineJoin = 'round'
 
+  const names = []
+  const hits = query ? nodes.filter(matches).length : 0
+  const named = hits > 0 && hits <= 12
   for (const n of nodes) {
     const hot = n === hover
     const found = matches(n) || (path && path.has(n.id))
@@ -539,17 +564,59 @@ function draw() {
 
     // when there are lots of one-tab websites, their names wait until you zoom in, point at one or search
     const crowded = alone > 25 && k < 1.6
-    const text = n.alone && crowded && !hot && !found ? '' : n.label
-    if (text) {
-      ctx.font = size + 'px ' + family
-      ctx.lineWidth = 4 / k
-      ctx.strokeStyle = colors.bg
-      ctx.fillStyle = lit || n.kind !== 'tab' ? colors.ink : colors.muted
-      ctx.strokeText(text, n.x, n.y + n.r + 5 / k)
-      ctx.fillText(text, n.x, n.y + n.r + 5 / k)
-    }
+    let text = n.alone && crowded && !hot && !found ? '' : n.label
+    // a search that found only a few tabs names them
+    if (named && n.kind === 'tab' && matches(n)) text = clip(n.tab.title || n.label, 28)
+    if (text) names.push({ n, text, alpha: ctx.globalAlpha, lit, must: hot || (named && found) || n.kind !== 'tab' })
   }
+  drawNames(names)
   ctx.globalAlpha = 1
+}
+
+// names go on last, each in the clearest spot around its dot. hubs and whatever you're
+// pointing at always get one, the rest are left off when there's no room
+function drawNames(names) {
+  const size = 11
+  ctx.font = size / k + 'px ' + family
+  ctx.lineWidth = 4 / k
+  ctx.strokeStyle = colors.bg
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'top'
+  const dots = nodes.map((n) => ({ n, x: n.x * k + tx, y: n.y * k + ty, r: n.r * k }))
+    .filter((d) => d.x > -80 && d.x < w + 80 && d.y > -40 && d.y < h + 40)
+  const seen = new Set(dots.map((d) => d.n))
+  const taken = []
+  const rank = (x) => (x.n === hover ? 0 : x.n.kind === 'win' ? 1 : x.n.kind === 'site' ? 2 : x.must ? 3 : 4)
+  names = names.filter((x) => seen.has(x.n)).sort((a, b) => rank(a) - rank(b))
+  for (const { n, text, alpha, lit, must } of names) {
+    const wide = ctx.measureText(text).width * k
+    const x = n.x * k + tx, y = n.y * k + ty, r = n.r * k
+    // below, above, right, left
+    const spots = [[x - wide / 2, y + r + 5], [x - wide / 2, y - r - 5 - size], [x + r + 6, y - size / 2], [x - r - 6 - wide, y - size / 2]]
+    let best = 0, low = Infinity
+    spots.forEach(([bx, by], i) => {
+      // staying put wins ties, so names don't hop around while things move
+      let cost = i === n.slot ? 0 : i === 0 ? 0.4 : 0.8
+      for (const t of taken) if (bx < t.x + t.w + 4 && bx + wide + 4 > t.x && by < t.y + size + 2 && by + size + 2 > t.y) cost += 20
+      for (const d of dots) {
+        if (d.n === n) continue
+        const cx = Math.max(bx, Math.min(d.x, bx + wide)), cy = Math.max(by, Math.min(d.y, by + size))
+        if (Math.hypot(d.x - cx, d.y - cy) < d.r + 1) cost += d.n.kind === 'tab' && !d.n.alone ? 2 : 6
+      }
+      // and not cut off by the edge
+      if (bx < 4 || bx + wide > w - 4) cost += 12
+      if (cost < low) { low = cost; best = i }
+    })
+    if (!must && low >= 6) continue
+    n.slot = best
+    const [bx, by] = spots[best]
+    taken.push({ x: bx, y: by, w: wide })
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = lit || n.kind !== 'tab' ? colors.ink : colors.muted
+    const wx = (bx + wide / 2 - tx) / k, wy = (by - ty) / k
+    ctx.strokeText(text, wx, wy)
+    ctx.fillText(text, wx, wy)
+  }
 }
 
 function loop() {
@@ -557,6 +624,7 @@ function loop() {
   if (heat > 0) {
     tick()
     heat -= 1
+    if (!touched) fit(heat ? 0.15 : 1)
   }
   draw()
   if (heat > 0) raf = requestAnimationFrame(loop)
@@ -566,6 +634,7 @@ function warm(amount) {
   if (calm) {
     for (let i = 0; i < amount; i++) tick()
     heat = 0
+    if (!touched && w) fit()
   } else {
     heat = Math.max(heat, amount)
   }
@@ -579,7 +648,12 @@ function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2)
   canvas.width = Math.round(w * dpr)
   canvas.height = Math.round(h * dpr)
-  if (!fitted && nodes.length) { fit(); fitted = true }
+  if (nodes.length && !touched) {
+    fit()
+    // a new window shape gets a new oval
+    if (fitted) warm(60)
+    fitted = true
+  }
   draw()
 }
 
@@ -642,6 +716,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (drag) {
     const dx = px - drag.px, dy = py - drag.py
     moved += Math.abs(dx) + Math.abs(dy)
+    if (moved > 6) touched = true
     drag.px = px; drag.py = py
     if (drag.node) {
       drag.node.x += dx / k
@@ -694,8 +769,14 @@ canvas.addEventListener('wheel', (e) => {
   tx = px - ((px - tx) / k) * next
   ty = py - ((py - ty) / k) * next
   k = next
+  touched = true
   draw()
 }, { passive: false })
+
+// double-click empty space to see everything again
+canvas.addEventListener('dblclick', (e) => {
+  if (!at(...local(e))) reframe()
+})
 
 // the right-click menu. the same things the tab strip lets you do
 const menu = $('menu')
@@ -987,6 +1068,12 @@ addEventListener('keydown', (e) => {
     tagEditor(tabs, hover.kind === 'tab' ? hover.tab.title || hover.host : hover.label, hover.x * k + tx + 12, hover.y * k + ty + 12)
     return
   }
+  // 0 puts everything back in view
+  if (e.key === '0' && view === 'graph' && document.activeElement !== $('q') && menu.hidden) {
+    e.preventDefault()
+    reframe()
+    return
+  }
   // arrow keys walk the graph, enter goes to the tab
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
   if (dir && view === 'graph' && document.activeElement !== $('q') && menu.hidden) {
@@ -1049,6 +1136,7 @@ function step(dir) {
   // keep it on screen
   let sx = best.x * k + tx, sy = best.y * k + ty
   if (sx < 40 || sx > w - 40 || sy < 40 || sy > h - 60) {
+    touched = true
     tx += w / 2 - sx
     ty += h / 2 - sy
     sx = w / 2
