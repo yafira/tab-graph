@@ -269,6 +269,9 @@ canvas.grabbing { cursor: grabbing; }
 }
 .row:hover .x, .row .x:focus-visible { opacity: 1; }
 .row .x:hover { color: var(--ink); }
+.list .backup { display: flex; justify-content: flex-end; gap: 16px; padding: 0 8px; font-family: var(--pixel); font-size: 11px; }
+.list .backup button { padding: 0; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.list .backup button:hover { color: var(--ink); text-decoration: underline; }
 .list .none { color: var(--muted); text-align: center; padding: 24px 0; font-family: var(--pixel); font-size: 11px; }
 
 @media (max-width: 640px) {

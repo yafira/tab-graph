@@ -51,6 +51,10 @@ putting tabs away closes them onto the **shelf**, so you can open them again lat
 
 on the shelf, click a tab to open it again (it comes off the shelf), **open all** to bring a whole shelf back, or **let go** to forget it. pinned tabs are never put away.
 
+## backup
+
+your tags and shelf only live in this browser. on the shelf, press **save a backup** to keep them in a file, and **load a backup** to bring them back or move them to another browser. loading only adds, it never removes what's already there. both are in the right-click menu on empty space too.
+
 ## trails
 
 a trail is a tab, the tab it was opened from, and every tab opened from those since. right-click any tab in one to **copy the trail** as a markdown list of links, indented the way it branched, or to tag it or put it away.
@@ -68,7 +72,7 @@ right-click empty space and choose **open in the sidebar** to keep tab graph nex
 - click a tab: go to it
 - right-click a tab: reload, duplicate, pin, mute, move to a new window, copy link, put to sleep, tag, put away, close. tabs in a trail add copy, tag and put away for the whole trail
 - right-click a website hub (or a group in the list): reload, sleep, tag, move, put away or close all its tabs at once
-- right-click empty space: new tab, reopen the last closed tab, sleep tabs after a week, open in the sidebar
+- right-click empty space: new tab, reopen the last closed tab, sleep tabs after a week, save or load a backup, open in the sidebar
 - arrow keys: walk from tab to tab on the graph. enter goes to it
 - delete or backspace: close the tab under the pointer
 - shift-click: close a tab
@@ -112,6 +116,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] close a whole website, then press undo
 - [ ] put a tab away, open the shelf, open it again
 - [ ] put a website away, then let it go from the shelf
+- [ ] save a backup, let a shelf go, then load the backup
 - [ ] open the timeline and check today and older tabs land in the right place
 - [ ] press the arrow keys on the graph, then enter
 - [ ] turn on sleep tabs after a week (it checks once an hour)
@@ -137,7 +142,7 @@ to keep it for yourself without a public listing, choose "on your own" when uplo
 
 ## privacy
 
-it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs and undo), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away), and which views you picked, all inside your browser.
+it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs and undo), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away), and which views you picked, all inside your browser. a backup is only made when you ask for one.
 
 ## files
 

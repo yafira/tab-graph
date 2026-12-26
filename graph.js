@@ -903,6 +903,72 @@ function takeOff(id, urls) {
   setShelfCount()
 }
 
+// a backup is a small json file with your tags and shelf
+function saveBackup() {
+  const data = { app: 'tab-graph', version: 1, saved: new Date().toISOString(), tags, shelves }
+  const a = el('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+  const d = new Date()
+  a.download = 'tab-graph-' + [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') + '.json'
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+
+function pickBackup() {
+  const input = el('input')
+  input.type = 'file'
+  input.accept = '.json,application/json'
+  input.onchange = () => { if (input.files[0]) loadBackup(input.files[0]) }
+  input.click()
+}
+
+// loading adds to what's here. it never removes a tag or a page from the shelf
+async function loadBackup(file) {
+  let data = null
+  try { data = JSON.parse(await file.text()) } catch (err) {}
+  if (!data || data.app !== 'tab-graph' || data.version !== 1) return say("that file isn't a tab graph backup")
+
+  const text = (x) => (typeof x === 'string' ? x : '')
+  const nextTags = { ...tags }
+  let tagged = 0
+  for (const [url, list] of Object.entries(data.tags || {})) {
+    if (!Array.isArray(list) || !/^[a-z][a-z0-9+.-]*:/i.test(url)) continue
+    const have = nextTags[url] || []
+    const all = [...new Set([...have, ...list.map((x) => cleanTag(text(x))).filter(Boolean)])].sort()
+    if (all.length > have.length) { nextTags[url] = all; tagged += 1 }
+  }
+
+  const nextShelves = shelves.map((x) => ({ ...x, items: [...x.items] }))
+  let added = 0
+  for (const from of Array.isArray(data.shelves) ? data.shelves : []) {
+    if (!from || !text(from.name) || !Array.isArray(from.items)) continue
+    let to = nextShelves.find((x) => x.name === from.name)
+    if (!to) {
+      to = { id: Date.now().toString(36) + '-' + nextShelves.length, name: from.name, items: [], at: Number(from.at) || Date.now() }
+      nextShelves.push(to)
+    }
+    for (const x of from.items) {
+      if (!x || !reopenable({ url: text(x.url) }) || to.items.some((y) => y.url === x.url)) continue
+      to.items.push({ url: x.url, title: text(x.title), fav: text(x.fav) })
+      added += 1
+    }
+  }
+  const kept = nextShelves.filter((x) => x.items.length)
+
+  try {
+    await save({ tags: nextTags, shelves: kept })
+  } catch (err) {
+    return say("couldn't save that backup, so nothing changed")
+  }
+  tags = nextTags
+  shelves = kept
+  setShelfCount()
+  later()
+  say(tagged || added ? 'added tags on ' + tagged + (tagged === 1 ? ' page' : ' pages') + ' and ' + many(added) + ' to the shelf' : 'everything in that backup is already here')
+}
+
 // putting tabs away closes them onto a shelf, to open again later.
 // a shelf is named after what went on it, and putting more away under that name adds to it
 const reopenable = (t) => /^(https?|ftp):/.test(t.url || '')
@@ -991,6 +1057,7 @@ function openMenu(node, px, py) {
       save({ autosleep }).catch(() => {})
       openMenu(node, px, py)
     }))
+    parts.push(rule(), item('save a backup', saveBackup), item('load a backup…', pickBackup))
     if (api.sidebarAction && !side) parts.push(item('open in the sidebar', () => api.sidebarAction.open()))
   }
   menu.replaceChildren(...parts)
@@ -1389,6 +1456,13 @@ function timeline() {
 let letting = null
 function shelfView() {
   const inner = el('div', 'inner')
+  const backup = el('div', 'backup')
+  const out = el('button', '', 'save a backup')
+  out.onclick = saveBackup
+  const back = el('button', '', 'load a backup')
+  back.onclick = pickBackup
+  backup.append(out, back)
+  inner.append(backup)
   const day = (at) => {
     const d = Math.floor((Date.now() - at) / DAY)
     return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? d + ' days ago' : new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -1436,7 +1510,7 @@ function shelfView() {
     }
     inner.append(group)
   }
-  if (!inner.children.length) inner.append(el('p', 'none', query ? 'nothing on the shelf matches that search.' : 'nothing put away yet. right-click a tab or a website and choose put away.'))
+  if (inner.children.length === 1) inner.append(el('p', 'none', query ? 'nothing on the shelf matches that search.' : 'nothing put away yet. right-click a tab or a website and choose put away.'))
   return inner
 }
 
