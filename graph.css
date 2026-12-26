@@ -1,8 +1,8 @@
 /* layout: a thin header of text controls, then the graph or the list filling the rest of the tab.
-   the look is e-ink: two greys and an ink, flat, no shadows. night is the default, paper is the light one.
+   the look is e-ink: two greys and an ink, flat, no shadows. it follows your computer's light or dark setting until you pick one.
    pastel only adds colour to websites, nothing else */
 :root,
-:root[data-theme="night"] {
+:root[data-theme="dark"] {
   --bg: #1b1a17;
   --surface: #23221e;
   --faint: #2b2a25;
@@ -11,7 +11,7 @@
   --ink: #ebe7db;
   color-scheme: dark;
 }
-:root[data-theme="paper"] {
+:root[data-theme="light"] {
   --bg: #eeebe3;
   --surface: #f7f5ef;
   --faint: #e3dfd5;

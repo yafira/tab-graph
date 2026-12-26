@@ -32,7 +32,7 @@ your window sits in the middle. every website you have a few tabs open on become
 
 prefer rows? switch to the list for the same tabs grouped by website, or the timeline to see them by when you last opened them. gather them by tag instead of website, use the arrow keys to walk the graph, or keep it open in the sidebar.
 
-it's drawn like e-ink, in a dark night theme or a light paper one, with an optional pastel mode that gives every website its own soft colour.
+it's drawn like e-ink, in light or dark, with an optional pastel mode that gives every website its own soft colour.
 
 **made for zen, works in firefox.** in zen, extensions can only see the workspace you're in, so tab graph shows that one.
 

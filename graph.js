@@ -532,6 +532,12 @@ function draw() {
       } else {
         ctx.fillStyle = lit ? colors.ink : hue || (n.alone ? colors.ink : colors.muted)
         ctx.fill()
+        // pastels are faint on the light background, so they get an outline there
+        if (hue && !lit && document.documentElement.dataset.theme === 'light') {
+          ctx.lineWidth = 0.8 * thin
+          ctx.strokeStyle = colors.muted
+          ctx.stroke()
+        }
       }
     }
 
@@ -1376,25 +1382,37 @@ function setGroup(next) {
 }
 $('group-site').onclick = () => setGroup('site')
 $('group-tag').onclick = () => setGroup('tag')
-// night or paper, ink or pastel. both remembered
+// light or dark, ink or pastel. it follows the computer until you pick light or dark
+const darkOutside = matchMedia('(prefers-color-scheme: dark)')
+function savedLook() {
+  let theme = null, color = null
+  try {
+    theme = localStorage.getItem('tab-graph-theme')
+    color = localStorage.getItem('tab-graph-color')
+  } catch (err) {}
+  // these used to be called night and paper
+  theme = { night: 'dark', paper: 'light' }[theme] || theme
+  if (theme !== 'light' && theme !== 'dark') theme = darkOutside.matches ? 'dark' : 'light'
+  return [theme, color === 'pastel' ? 'pastel' : 'ink']
+}
+function keepLook(key, value) {
+  try { localStorage.setItem('tab-graph-' + key, value) } catch (err) {}
+  setLook(...savedLook())
+}
 function setLook(theme, color) {
   const root = document.documentElement
   root.dataset.theme = theme
   root.dataset.color = color
   pastel = color === 'pastel'
-  $('theme').textContent = theme
+  for (const t of ['light', 'dark']) $('theme-' + t).setAttribute('aria-pressed', theme === t)
   $('color').setAttribute('aria-pressed', pastel)
-  try {
-    localStorage.setItem('tab-graph-theme', theme)
-    localStorage.setItem('tab-graph-color', color)
-  } catch (err) {}
   readColors()
   draw()
   drawList()
   drawTagbar()
 }
-$('theme').onclick = () => setLook(document.documentElement.dataset.theme === 'night' ? 'paper' : 'night', document.documentElement.dataset.color)
-$('color').onclick = () => setLook(document.documentElement.dataset.theme, pastel ? 'ink' : 'pastel')
+for (const t of ['light', 'dark']) $('theme-' + t).onclick = () => keepLook('theme', t)
+$('color').onclick = () => keepLook('color', pastel ? 'ink' : 'pastel')
 
 // loose tabs or all tabs. remembered too
 function setScope(next) {
@@ -1478,9 +1496,13 @@ function later() {
 }
 
 async function start() {
-  readColors()
+  setLook(...savedLook())
   new ResizeObserver(resize).observe(canvas)
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); draw() })
+  darkOutside.addEventListener('change', () => setLook(...savedLook()))
+  // the sidebar has no light and dark buttons, so it follows the ones in the tab
+  addEventListener('storage', (e) => {
+    if (e.key === 'tab-graph-theme' || e.key === 'tab-graph-color') setLook(...savedLook())
+  })
   try {
     const me = await api.tabs.getCurrent()
     selfId = me ? me.id : null
@@ -1489,7 +1511,6 @@ async function start() {
     const saved = localStorage.getItem('tab-graph-view')
     setView(VIEWS.includes(saved) ? saved : 'graph')
     if (localStorage.getItem('tab-graph-group') === 'tag') setGroup('tag')
-    setLook(localStorage.getItem('tab-graph-theme') === 'paper' ? 'paper' : 'night', localStorage.getItem('tab-graph-color') === 'pastel' ? 'pastel' : 'ink')
     if (localStorage.getItem('tab-graph-scope') === 'all') setScope('all')
   } catch (err) {}
   if (side) document.body.classList.add('side')

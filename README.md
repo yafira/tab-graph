@@ -22,7 +22,7 @@ by default it shows **loose tabs** only: the ones that aren't pinned, in essenti
 ![the list view](docs/list.png)
 
 
-it's drawn like e-ink: **night** (the default) or **paper**, switched at the top right. turn on **pastel** to give each website its own soft colour.
+it's drawn like e-ink, in **light** or **dark**. it follows your computer until you pick one at the top right. turn on **pastel** to give each website its own soft colour.
 
 ## tags
 
@@ -102,7 +102,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] tag a tab, filter by that tag, then restart zen and check the tag is still there
 - [ ] open the same page twice, pick duplicates, close the extra copy
 - [ ] pick not opened in a week, press close, then press no
-- [ ] try night, paper and pastel
+- [ ] try light, dark and pastel
 - [ ] switch to by tag, then back to by site
 - [ ] point at a tab that was opened from another and check the trail lights up, then copy it and paste it somewhere
 - [ ] put a tab away, open the shelf, open it again
