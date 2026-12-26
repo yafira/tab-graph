@@ -21,6 +21,7 @@ your window sits in the middle. every website you have a few tabs open on become
 - click a tab to go to it
 - right-click a tab to reload, duplicate, pin, mute, move it to a new window, copy its link, put it to sleep or close it
 - right-click a website to do any of that to all its tabs at once
+- undo after closing tabs or putting them away
 - reopen the last tab you closed
 - press / to search, and matching tabs light up
 - tag tabs, then filter to one tag, or to the untagged ones still waiting to be sorted

@@ -41,6 +41,10 @@ the same row has a **tidy** part that only shows up when there's something to ti
 
 both ask "sure?" first, and never close a pinned tab or the one you're on. on the graph, tabs you haven't opened in a week fade a little, and after a month they fade more. the list shows how long ago each one was opened.
 
+## undo
+
+after you close tabs or put them away, a note at the bottom offers **undo** for ten seconds. it brings back all of them, however many there were.
+
 ## putting away
 
 putting tabs away closes them onto the **shelf**, so you can open them again later. right-click a tab, a website or a trail and choose **put away**, or pick a tag or a tidy filter and press **put away these N**. each shelf is named after what went on it, and putting more away under the same name adds to it.
@@ -105,6 +109,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] try light, dark and pastel
 - [ ] switch to by tag, then back to by site
 - [ ] point at a tab that was opened from another and check the trail lights up, then copy it and paste it somewhere
+- [ ] close a whole website, then press undo
 - [ ] put a tab away, open the shelf, open it again
 - [ ] put a website away, then let it go from the shelf
 - [ ] open the timeline and check today and older tabs land in the right place
@@ -132,7 +137,7 @@ to keep it for yourself without a public listing, choose "on your own" when uplo
 
 ## privacy
 
-it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away), and which views you picked, all inside your browser.
+it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs and undo), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away), and which views you picked, all inside your browser.
 
 ## files
 

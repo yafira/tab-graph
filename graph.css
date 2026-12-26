@@ -171,6 +171,24 @@ canvas.grabbing { cursor: grabbing; }
 .menu button:hover, .menu button:focus-visible { background: var(--ink); color: var(--bg); outline: none; }
 .menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 
+/* a short note after closing or putting away, with a way back */
+.note {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 14px;
+  padding: 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  font-family: var(--pixel);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.note button { padding: 0; background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
 /* list view: one column of websites, each a little table of its tabs */
 .list { position: absolute; inset: 0; overflow-y: auto; padding: 22px 20px 56px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .list .inner { max-width: 860px; margin-inline: auto; display: flex; flex-direction: column; gap: 26px; }

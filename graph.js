@@ -754,7 +754,7 @@ async function release(e) {
   if (moved > 6 || !node || node.kind !== 'tab') return
   try {
     if (e.shiftKey) {
-      await api.tabs.remove(node.tab.id)
+      await closeTabs([node.tab])
     } else {
       await api.tabs.update(node.tab.id, { active: true })
       await api.windows.update(node.tab.windowId, { focused: true })
@@ -816,6 +816,85 @@ function head(text) {
   return d
 }
 
+// a short note at the bottom. it leaves after a while, but not while you're pointing at it
+const note = $('note')
+let noteTimer = 0
+function hideNote() {
+  clearTimeout(noteTimer)
+  note.hidden = true
+}
+function say(text, undo) {
+  const parts = [el('span', '', text)]
+  if (undo) {
+    const b = el('button', '', 'undo')
+    b.onclick = () => { hideNote(); undo() }
+    parts.push(b)
+  }
+  note.replaceChildren(...parts)
+  note.hidden = false
+  waitNote()
+}
+function waitNote() {
+  clearTimeout(noteTimer)
+  noteTimer = setTimeout(hideNote, 10000)
+}
+note.addEventListener('pointerenter', () => clearTimeout(noteTimer))
+note.addEventListener('pointerleave', waitNote)
+const many = (n) => n + (n === 1 ? ' tab' : ' tabs')
+
+// close tabs and offer to bring them back
+async function closeTabs(tabs) {
+  await api.tabs.remove(tabs.map((t) => t.id))
+  say('closed ' + many(tabs.length), () => bringBack(tabs))
+}
+
+// bring closed tabs back. the browser remembers the last 25 or so with their history and place,
+// anything older is opened again from its address. returns the addresses that came back
+async function bringBack(tabs) {
+  const here = (await api.tabs.query({ active: true, currentWindow: true }))[0]
+  const left = tabs.slice()
+  const back = []
+  const take = (url) => {
+    const i = left.findIndex((t) => t.url === url)
+    if (i < 0) return false
+    back.push(left.splice(i, 1)[0].url)
+    return true
+  }
+  try {
+    for (const s of await api.sessions.getRecentlyClosed()) {
+      if (!left.length) break
+      // closing the last tab of a window closes the window, so it comes back whole
+      const urls = s.tab ? [s.tab.url] : s.window && s.window.tabs ? s.window.tabs.map((t) => t.url) : []
+      if (!urls.length || !urls.every((u) => left.some((t) => t.url === u))) continue
+      const id = (s.tab || s.window).sessionId
+      if (await api.sessions.restore(id).then(() => true, () => false)) urls.forEach(take)
+    }
+  } catch (err) {}
+  const open = new Set((await api.windows.getAll()).map((x) => x.id))
+  for (const t of left.slice().sort((a, b) => a.index - b.index)) {
+    const made = { url: t.url, active: false, pinned: t.pinned }
+    if (open.has(t.windowId)) { made.windowId = t.windowId; made.index = t.index }
+    // a place that no longer exists shouldn't stop the tab from opening
+    const ok = await api.tabs.create(made).catch(() => api.tabs.create({ url: t.url, active: false })).then(() => true, () => false)
+    if (ok) take(t.url)
+  }
+  // stay on the page you were on
+  if (here) await goTo(here).catch(() => {})
+  if (left.length) say(many(left.length) + " couldn't be reopened")
+  later()
+  return back
+}
+
+// take pages off a shelf by address, since the shelf may have changed since it was drawn
+function takeOff(id, urls) {
+  shelves = shelves
+    .map((x) => (x.id === id ? { ...x, items: x.items.filter((y) => !urls.includes(y.url)) } : x))
+    .filter((x) => x.items.length)
+  save({ shelves }).catch(() => {})
+  drawList()
+  setShelfCount()
+}
+
 // putting tabs away closes them onto a shelf, to open again later.
 // a shelf is named after what went on it, and putting more away under that name adds to it
 const reopenable = (t) => /^(https?|ftp):/.test(t.url || '')
@@ -824,8 +903,10 @@ async function putAway(tabs, name) {
   if (!tabs.length) return
   const old = shelves.find((x) => x.name === name)
   const shelf = old ? { ...old, items: [...old.items] } : { id: Date.now().toString(36), name, items: [] }
+  const added = []
   for (const t of tabs) {
     if (shelf.items.some((x) => x.url === t.url)) continue
+    added.push(t.url)
     const fav = t.favIconUrl && /^https?:/.test(t.favIconUrl) ? t.favIconUrl : ''
     shelf.items.push({ url: t.url, title: t.title || '', fav })
   }
@@ -836,6 +917,11 @@ async function putAway(tabs, name) {
   shelves = next
   setShelfCount()
   await api.tabs.remove(tabs.map((t) => t.id))
+  // undoing opens them first, then takes them off the shelf
+  say('put away ' + many(tabs.length), async () => {
+    const back = await bringBack(tabs)
+    takeOff(shelf.id, added.filter((u) => back.includes(u)))
+  })
 }
 
 function goTo(t) {
@@ -872,7 +958,7 @@ function openMenu(node, px, py) {
     }
     parts.push(rule())
     if (!t.pinned && reopenable(t)) parts.push(item('put away', () => putAway([t], site(t.url))))
-    parts.push(item('close tab', () => api.tabs.remove(t.id), true))
+    parts.push(item('close tab', () => closeTabs([t]), true))
   } else if (node && node.kind === 'site') {
     const tabs = nodes.filter((n) => n.kind === 'tab' && links.some((l) => l.a === node.id && l.b === n.id)).map((n) => n.tab)
     const ids = tabs.map((t) => t.id)
@@ -887,7 +973,7 @@ function openMenu(node, px, py) {
       }),
       rule(),
       item('put all away', () => putAway(tabs, node.label)),
-      item('close all ' + ids.length + ' tabs', () => api.tabs.remove(ids), true)
+      item('close all ' + ids.length + ' tabs', () => closeTabs(tabs), true)
     )
   } else {
     parts.push(item('new tab', () => api.tabs.create({})))
@@ -1014,7 +1100,7 @@ function drawTagbar() {
       const no = el('button', 'do', 'no')
       yes.onclick = () => {
         asking = false
-        act(() => api.tabs.remove(doomed.map((t) => t.id)))
+        act(() => closeTabs(doomed))
       }
       no.onclick = () => { asking = false; drawTagbar() }
       box.append(el('span', 'q', 'sure?'), yes, no)
@@ -1100,8 +1186,8 @@ addEventListener('keydown', (e) => {
   // delete or backspace closes the tab under the pointer
   if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement !== $('q') && menu.hidden && hover && hover.kind === 'tab') {
     e.preventDefault()
-    const id = hover.tab.id
-    act(() => api.tabs.remove(id))
+    const t = hover.tab
+    act(() => closeTabs([t]))
   }
   if (e.key === 'Escape' && !menu.hidden) {
     closeMenu()
@@ -1183,7 +1269,7 @@ function rowFor(t, where) {
   go.onclick = () => act(() => goTo(t))
   const x = el('button', 'x', '×')
   x.setAttribute('aria-label', 'close ' + (t.title || 'tab'))
-  x.onclick = () => act(() => api.tabs.remove(t.id))
+  x.onclick = () => act(() => closeTabs([t]))
   row.oncontextmenu = (e) => {
     e.preventDefault()
     const box = list.parentElement.getBoundingClientRect()
@@ -1234,8 +1320,7 @@ function grouped() {
     if (g.tabs.length > 1) {
       // with a search on, only the rows showing
       const all = el('button', '', tabs.length < g.tabs.length ? 'close these ' + tabs.length : 'close all')
-      const ids = tabs.map((t) => t.id)
-      all.onclick = () => act(() => api.tabs.remove(ids))
+      all.onclick = () => act(() => closeTabs(tabs))
       head.append(all)
       head.oncontextmenu = (e) => {
         e.preventDefault()
@@ -1287,15 +1372,6 @@ function shelfView() {
   const day = (at) => {
     const d = Math.floor((Date.now() - at) / DAY)
     return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? d + ' days ago' : new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-  }
-  // take pages off a shelf by address, since the shelf may have been reloaded since it was drawn
-  const takeOff = (id, urls) => {
-    shelves = shelves
-      .map((x) => (x.id === id ? { ...x, items: x.items.filter((y) => !urls.includes(y.url)) } : x))
-      .filter((x) => x.items.length)
-    save({ shelves }).catch(() => {})
-    drawList()
-    setShelfCount()
   }
   // a page that won't open stays on the shelf
   const reopen = (x, active) => api.tabs.create({ url: x.url, active }).then(() => true, () => false)
