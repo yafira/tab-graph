@@ -400,6 +400,13 @@ function haystack(t) {
   return ((t.title || '') + ' ' + (t.url || '') + ' ' + tagsOf(t).map((x) => '#' + x).join(' ')).toLowerCase()
 }
 
+// where enter goes from the search box: titles before addresses and tags, then the one used last
+function firstMatch() {
+  if (!query) return null
+  const inTitle = (n) => (n.tab.title || '').toLowerCase().includes(query)
+  return nodes.filter(matches).sort((a, b) => inTitle(b) - inTitle(a) || (b.tab.lastAccessed || 0) - (a.tab.lastAccessed || 0))[0] || null
+}
+
 // a trail: the tab it all started from, and every tab opened from it since, in order
 function trail(t) {
   const byId = {}
@@ -483,6 +490,7 @@ function draw() {
   const names = []
   const hits = query ? nodes.filter(matches).length : 0
   const named = hits > 0 && hits <= 12
+  const next = firstMatch()
   for (const n of nodes) {
     const hot = n === hover
     const found = matches(n) || (path && path.has(n.id))
@@ -551,9 +559,9 @@ function draw() {
       }
     }
 
-    // the one picked with the arrow keys gets a square around it
-    if (hot && keyed) {
-      const s = n.r + 6
+    // the one picked with the arrow keys, or the one enter goes to, gets a square around it
+    if ((hot && keyed) || n === next) {
+      const s = n.r + 3 / k
       ctx.lineWidth = 1 * thin
       ctx.strokeStyle = colors.ink
       ctx.strokeRect(n.x - s, n.y - s, s * 2, s * 2)
@@ -572,8 +580,8 @@ function draw() {
     const crowded = alone > 25 && k < 1.6
     let text = n.alone && crowded && !hot && !found ? '' : n.label
     // a search that found only a few tabs names them
-    if (named && n.kind === 'tab' && matches(n)) text = clip(n.tab.title || n.label, 28)
-    if (text) names.push({ n, text, alpha: ctx.globalAlpha, lit, must: hot || (named && found) || n.kind !== 'tab' })
+    if (n === next || (named && n.kind === 'tab' && matches(n))) text = clip(n.tab.title || n.label, 28)
+    if (text) names.push({ n, text, alpha: ctx.globalAlpha, lit, must: hot || n === next || (named && found) || n.kind !== 'tab' })
   }
   drawNames(names)
   ctx.globalAlpha = 1
@@ -1147,6 +1155,18 @@ $('q').addEventListener('input', (e) => {
   draw()
   drawList()
   drawTagbar()
+})
+// enter goes to the first match: the one with a square on the graph, the top row anywhere else
+$('q').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || !query) return
+  e.preventDefault()
+  if (view === 'graph') {
+    const n = firstMatch()
+    if (n) act(() => goTo(n.tab))
+  } else {
+    const go = list.querySelector('.row .go')
+    if (go) go.click()
+  }
 })
 addEventListener('keydown', (e) => {
   // keys typed into the tag box belong to it

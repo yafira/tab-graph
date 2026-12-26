@@ -73,7 +73,7 @@ right-click empty space and choose **open in the sidebar** to keep tab graph nex
 - delete or backspace: close the tab under the pointer
 - shift-click: close a tab
 - `t` over a tab or website: edit its tags
-- `/` to search, escape to clear. works in both views
+- `/` to search, enter to go to the first match, escape to clear. on the graph, the first match has a square around it
 - drag to move things around, scroll to zoom
 - `0`, or double-click empty space: see the whole graph again
 
@@ -99,7 +99,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] right-click a hub and close all its tabs, then right-click empty space and reopen one
 - [ ] hover a tab and press delete
 - [ ] switch to list, close a tab with ×, switch back
-- [ ] press / and search for a site
+- [ ] press / and search for a site, then press enter
 - [ ] zoom in, then press 0 to see the whole graph again
 - [ ] open a second window: it gets its own centre
 - [ ] switch zen workspaces and check what shows up
