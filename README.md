@@ -36,7 +36,7 @@ tags are saved by page address, so they come back after a restart, or when you r
 
 the same row has a **tidy** part that only shows up when there's something to tidy:
 
-- **duplicates**: the same page open more than once. pick it and press **close N extra copies**. it keeps the copy you're on, a pinned one, or the one you opened last
+- **duplicates**: the exact same address open more than once. pick it and press **close N extra copies**. it keeps the copy you're on, a pinned one, or the one you opened last
 - **not opened in a week** and **in a month**: tabs you haven't looked at in a while. pick one and press **close these N**
 
 both ask "sure?" first, and never close a pinned tab or the one you're on. on the graph, tabs you haven't opened in a week fade a little, and after a month they fade more. the list shows how long ago each one was opened.
@@ -125,6 +125,7 @@ to keep it for yourself without a public listing, choose "on your own" when uplo
 ## what it can't do yet
 
 - zen workspaces and folders: extensions can't see them, so it groups by window and website only. tabs in other workspaces may not show up
+- private windows: it's switched off there, so nothing from them gets saved to your tags or shelf
 - chrome: it's firefox-only for now
 
 ## privacy

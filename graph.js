@@ -21,6 +21,7 @@ let hover = null
 let query = ''
 let fitted = false
 let selfId = null
+const ownPage = api && api.runtime && api.runtime.getURL ? api.runtime.getURL('graph.html') : location.href
 let shown = []
 let alone = 0
 let view = 'graph'
@@ -65,6 +66,8 @@ let tags = {}
 let tagFilter = null
 const UNTAGGED = ' untagged'
 const keyOf = (url) => (url || '').split('#')[0]
+// duplicates compare the whole address, since some sites (gmail) put the page after the #
+const sameAs = (t) => t.url || ''
 
 // tidying. the special filters start with a space so they can never clash with a tag
 const DUPES = ' duplicates'
@@ -92,7 +95,7 @@ function untouched(t, days) {
 function passes(t) {
   if (!tagFilter) return true
   if (tagFilter === UNTAGGED) return !tagsOf(t).length
-  if (tagFilter === DUPES) return (dupes[keyOf(t.url)] || 0) > 1
+  if (tagFilter === DUPES) return (dupes[sameAs(t)] || 0) > 1
   if (tagFilter === WEEK) return untouched(t, 7)
   if (tagFilter === MONTH) return untouched(t, 30)
   return tagsOf(t).includes(tagFilter)
@@ -102,7 +105,7 @@ function passes(t) {
 function closable(tabs) {
   if (tagFilter === DUPES) {
     const groups = {}
-    for (const t of tabs) (groups[keyOf(t.url)] = groups[keyOf(t.url)] || []).push(t)
+    for (const t of tabs) (groups[sameAs(t)] = groups[sameAs(t)] || []).push(t)
     const out = []
     for (const list of Object.values(groups)) {
       // keep the pinned one, else the one showing, else the one used most recently
@@ -130,13 +133,14 @@ async function loadSaved() {
   } catch (err) {}
 }
 
-function save(part) {
+// resolves once it's really saved, and rejects if it couldn't be
+async function save(part) {
+  if (store) return store.set(part)
   try {
-    if (store) store.set(part)
-    else localStorage.setItem('tab-graph-saved', JSON.stringify({ ...JSON.parse(localStorage.getItem('tab-graph-saved') || '{}'), ...part }))
+    localStorage.setItem('tab-graph-saved', JSON.stringify({ ...JSON.parse(localStorage.getItem('tab-graph-saved') || '{}'), ...part }))
   } catch (err) {}
 }
-const saveTags = () => save({ tags })
+const saveTags = () => save({ tags }).catch(() => {})
 
 // "#Zine Ideas " becomes "zine-ideas"
 function cleanTag(text) {
@@ -280,11 +284,19 @@ function build(tabs) {
     }
   }
 
+  // the nodes are new, so point at the new version of whatever was picked or being dragged
+  hover = (hover && index[hover.id]) || null
+  if (!hover) { keyed = false; peek.hidden = true }
+  if (drag && drag.node) {
+    drag.node = index[drag.node.id] || null
+    if (drag.node) drag.node.held = true
+  }
+
   alone = nodes.filter((n) => n.alone).length
   const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
   $('counts').textContent = [count(tabs.length, 'tab'), count(Object.keys(groups).length, groupBy === 'tag' ? 'group' : 'site'), count(windows.length, 'window')].join(' · ')
   $('legend-hub').textContent = groupBy === 'tag' ? 'tag with 2 or more tabs' : 'website with 2 or more tabs'
-  $('empty').hidden = tabs.length > 0 || view === 'list'
+  $('empty').hidden = tabs.length > 0 || view !== 'graph'
 }
 
 function tick() {
@@ -335,7 +347,8 @@ const MAX_STEP = 30
 function settle() {
   const rounds = nodes.length > 300 ? 250 : 400
   for (let i = 0; i < rounds; i++) tick()
-  if (w) { fit(); fitted = true } else { fitted = false }
+  // an empty graph has nothing to frame yet, so the first tab to show up gets framed instead
+  if (w && nodes.length) { fit(); fitted = true } else { fitted = false }
   draw()
 }
 
@@ -586,13 +599,13 @@ function showPeek(n, px, py) {
   const [title, sub] = peek.children
   if (n.kind === 'site') {
     title.textContent = n.label
-    sub.textContent = n.count + ' tabs'
+    sub.textContent = n.count + (n.count === 1 ? ' tab' : ' tabs')
   } else {
     title.textContent = n.tab.title || 'untitled'
     const tl = tagsOf(n.tab)
     const extra = [
       ...tl.map((x) => '#' + x),
-      dupes[keyOf(n.tab.url)] > 1 && 'open ' + dupes[keyOf(n.tab.url)] + '×',
+      dupes[sameAs(n.tab)] > 1 && 'open ' + dupes[sameAs(n.tab)] + '×',
       ago(n.tab) && 'last opened ' + ago(n.tab) + ' ago'
     ].filter(Boolean)
     sub.textContent = clip((n.tab.url || '').replace(/^https?:\/\/(www\.)?/, ''), 70) + (extra.length ? '  ' + extra.join(' · ') : '')
@@ -722,16 +735,18 @@ const reopenable = (t) => /^(https?|ftp):/.test(t.url || '')
 async function putAway(tabs, name) {
   tabs = tabs.filter((t) => !t.pinned && t.id !== selfId && reopenable(t))
   if (!tabs.length) return
-  let shelf = shelves.find((x) => x.name === name)
-  if (!shelf) shelf = { id: Date.now().toString(36), name, items: [] }
+  const old = shelves.find((x) => x.name === name)
+  const shelf = old ? { ...old, items: [...old.items] } : { id: Date.now().toString(36), name, items: [] }
   for (const t of tabs) {
     if (shelf.items.some((x) => x.url === t.url)) continue
     const fav = t.favIconUrl && /^https?:/.test(t.favIconUrl) ? t.favIconUrl : ''
     shelf.items.push({ url: t.url, title: t.title || '', fav })
   }
   shelf.at = Date.now()
-  shelves = [shelf, ...shelves.filter((x) => x !== shelf)]
-  save({ shelves })
+  const next = [shelf, ...shelves.filter((x) => x !== old)]
+  // the tabs only close once the shelf is saved. if saving fails, nothing closes
+  await save({ shelves: next })
+  shelves = next
   setShelfCount()
   await api.tabs.remove(tabs.map((t) => t.id))
 }
@@ -792,7 +807,7 @@ function openMenu(node, px, py) {
     if (api.sessions) parts.push(item('reopen closed tab', () => api.sessions.restore()))
     parts.push(rule(), keep((autosleep ? '✓ ' : '\u2003') + 'sleep tabs after a week', () => {
       autosleep = !autosleep
-      save({ autosleep })
+      save({ autosleep }).catch(() => {})
       openMenu(node, px, py)
     }))
     if (api.sidebarAction && !side) parts.push(item('open in the sidebar', () => api.sidebarAction.open()))
@@ -963,6 +978,8 @@ $('q').addEventListener('input', (e) => {
 addEventListener('keydown', (e) => {
   // keys typed into the tag box belong to it
   if (e.target !== $('q') && e.target.closest && e.target.closest('input')) return
+  // leave the browser's own shortcuts alone
+  if (e.metaKey || e.ctrlKey || e.altKey) return
   // t over a tab or a website opens its tags
   if (e.key === 't' && document.activeElement !== $('q') && hover && (hover.kind === 'tab' || hover.kind === 'site')) {
     e.preventDefault()
@@ -988,7 +1005,7 @@ addEventListener('keydown', (e) => {
     $('q').focus()
   }
   // delete or backspace closes the tab under the pointer
-  if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement !== $('q') && hover && hover.kind === 'tab') {
+  if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement !== $('q') && menu.hidden && hover && hover.kind === 'tab') {
     e.preventDefault()
     const id = hover.tab.id
     act(() => api.tabs.remove(id))
@@ -1067,7 +1084,7 @@ function rowFor(t, where) {
   go.title = t.url || ''
   // ▸ marks the tab showing in its window
   go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', where != null ? where : path(t.url)))
-  const flags = [...tagsOf(t).map((x) => '#' + x), dupes[keyOf(t.url)] > 1 && dupes[keyOf(t.url)] + '×', ago(t), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
+  const flags = [...tagsOf(t).map((x) => '#' + x), dupes[sameAs(t)] > 1 && dupes[sameAs(t)] + '×', ago(t), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
   go.append(el('span', 'flags', flags))
   go.onclick = () => act(() => goTo(t))
   const x = el('button', 'x', '×')
@@ -1121,8 +1138,9 @@ function grouped() {
     const fav = groupBy === 'site' ? g.tabs.find((t) => t.favIconUrl && !t.favIconUrl.startsWith('chrome:')) : null
     const head = groupHead(g.host + (g.win ? ' · window ' + g.win : ''), g.tabs.length > 1 ? g.tabs.length + ' tabs' : '', pastel && tint(g.host), groupBy === 'site' ? (fav ? fav.favIconUrl : '') : undefined)
     if (g.tabs.length > 1) {
-      const all = el('button', '', 'close all')
-      const ids = g.tabs.map((t) => t.id)
+      // with a search on, only the rows showing
+      const all = el('button', '', tabs.length < g.tabs.length ? 'close these ' + tabs.length : 'close all')
+      const ids = tabs.map((t) => t.id)
       all.onclick = () => act(() => api.tabs.remove(ids))
       head.append(all)
       head.oncontextmenu = (e) => {
@@ -1176,12 +1194,17 @@ function shelfView() {
     const d = Math.floor((Date.now() - at) / DAY)
     return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? d + ' days ago' : new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   }
-  const keepShelves = () => {
-    shelves = shelves.filter((x) => x.items.length)
-    save({ shelves })
+  // take pages off a shelf by address, since the shelf may have been reloaded since it was drawn
+  const takeOff = (id, urls) => {
+    shelves = shelves
+      .map((x) => (x.id === id ? { ...x, items: x.items.filter((y) => !urls.includes(y.url)) } : x))
+      .filter((x) => x.items.length)
+    save({ shelves }).catch(() => {})
     drawList()
     setShelfCount()
   }
+  // a page that won't open stays on the shelf
+  const reopen = (x, active) => api.tabs.create({ url: x.url, active }).then(() => true, () => false)
   for (const shelf of shelves) {
     const items = shelf.items.filter((x) => !query || (x.title + ' ' + x.url).toLowerCase().includes(query))
     if (!items.length) continue
@@ -1189,16 +1212,17 @@ function shelfView() {
     const head = groupHead(shelf.name, shelf.items.length + (shelf.items.length === 1 ? ' tab · ' : ' tabs · ') + day(shelf.at || 0), pastel && tint(shelf.name))
     if (letting === shelf.id) {
       const yes = el('button', '', 'yes, let go')
-      yes.onclick = () => { shelf.items = []; letting = null; keepShelves() }
+      yes.onclick = () => { letting = null; takeOff(shelf.id, shelf.items.map((x) => x.url)) }
       const no = el('button', '', 'no')
       no.onclick = () => { letting = null; drawList() }
       head.append(el('span', 'q', 'sure?'), yes, no)
     } else {
       const open = el('button', '', 'open all')
       open.onclick = async () => {
-        for (const x of shelf.items) await api.tabs.create({ url: x.url, active: false }).catch(() => {})
-        shelf.items = []
-        keepShelves()
+        open.disabled = true
+        const opened = []
+        for (const x of shelf.items) if (await reopen(x, false)) opened.push(x.url)
+        takeOff(shelf.id, opened)
       }
       const drop = el('button', '', 'let go')
       drop.onclick = () => { letting = shelf.id; drawList() }
@@ -1212,13 +1236,11 @@ function shelfView() {
       go.append(el('span', 'mark', ''), el('span', 'title', x.title || x.url), el('span', 'path', site(x.url)))
       // opening one takes it off the shelf
       go.onclick = async () => {
-        await api.tabs.create({ url: x.url }).catch(() => {})
-        shelf.items = shelf.items.filter((y) => y !== x)
-        keepShelves()
+        if (await reopen(x, true)) takeOff(shelf.id, [x.url])
       }
       const drop = el('button', 'x', '×')
       drop.setAttribute('aria-label', 'take ' + (x.title || 'it') + ' off the shelf')
-      drop.onclick = () => { shelf.items = shelf.items.filter((y) => y !== x); keepShelves() }
+      drop.onclick = () => takeOff(shelf.id, [x.url])
       row.append(go, drop)
       group.append(row)
     }
@@ -1241,7 +1263,10 @@ function setView(next) {
   canvas.hidden = view !== 'graph'
   $('legend').hidden = view !== 'graph'
   list.hidden = view === 'graph'
-  if (view !== 'graph') $('empty').hidden = true
+  $('empty').hidden = view !== 'graph' || first || inView.length > 0
+  // nothing on the graph stays picked, so delete can't close a tab you can't see
+  hover = null
+  keyed = false
   // grouping only means something in the graph and the list
   $('group').hidden = view === 'time' || view === 'shelf'
   peek.hidden = true
@@ -1315,7 +1340,8 @@ let resettle = false
 
 async function refresh() {
   const all = await api.tabs.query({})
-  const tabs = all.filter((t) => t.id !== selfId)
+  // tab graph leaves itself out, also when it's open in a tab and the sidebar
+  const tabs = all.filter((t) => t.id !== selfId && !(t.url || '').startsWith(ownPage))
   const scoped = scope === 'all' ? tabs : tabs.filter(loose)
   // count tags among the tabs in view, for the tag row
   tagCounts = {}
@@ -1326,8 +1352,8 @@ async function refresh() {
   }
   // pages open more than once, and tabs left alone a while
   dupes = {}
-  for (const t of scoped) dupes[keyOf(t.url)] = (dupes[keyOf(t.url)] || 0) + 1
-  tagCounts[DUPES] = scoped.filter((t) => dupes[keyOf(t.url)] > 1).length
+  for (const t of scoped) dupes[sameAs(t)] = (dupes[sameAs(t)] || 0) + 1
+  tagCounts[DUPES] = scoped.filter((t) => dupes[sameAs(t)] > 1).length
   tagCounts[WEEK] = scoped.filter((t) => untouched(t, 7)).length
   tagCounts[MONTH] = scoped.filter((t) => untouched(t, 30)).length
   // a filter with nothing left in it falls away
@@ -1348,7 +1374,7 @@ async function refresh() {
     $('counts').textContent += ' · hiding ' + parts.join(' and ')
   }
   drawList()
-  if (first || resettle) {
+  if (first || resettle || (!fitted && w && nodes.length)) {
     first = false
     resettle = false
     // settle before showing, so the page opens at rest

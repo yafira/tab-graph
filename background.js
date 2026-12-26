@@ -22,7 +22,8 @@ async function sleepOld() {
   const old = tabs.filter((t) => !t.active && !t.pinned && !t.audible && t.lastAccessed && Date.now() - t.lastAccessed > WEEK && !t.url.startsWith(page))
   if (old.length) await browser.tabs.discard(old.map((t) => t.id)).catch(() => {})
 }
-browser.alarms.create('sleep', { periodInMinutes: 60 })
+// only set the alarm if it isn't there, or every wake-up would start the hour again
+browser.alarms.get('sleep').then((a) => { if (!a) browser.alarms.create('sleep', { periodInMinutes: 60 }) })
 browser.alarms.onAlarm.addListener((a) => { if (a.name === 'sleep') sleepOld() })
 browser.storage.onChanged.addListener((change) => { if (change.autosleep) sleepOld() })
 browser.runtime.onStartup.addListener(sleepOld)
