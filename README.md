@@ -17,7 +17,7 @@ switch to **list** in the header for the same tabs as rows, grouped by website, 
 
 switch **by site** to **by tag** to gather tabs around your tags instead of websites. a tab with more than one tag also reaches to its other tags with a dotted line.
 
-by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **all tabs** to see everything.
+by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **pinned** for just your pinned tabs, essentials and zen folders, or **all tabs** to see everything.
 
 ![the list view](docs/list.png)
 
@@ -118,6 +118,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] right-click a hub and close all its tabs, then right-click empty space and reopen one
 - [ ] hover a tab and press delete
 - [ ] switch to list, close a tab with ×, switch back
+- [ ] pin a tab, switch to pinned, then all tabs
 - [ ] press / and search for a site, then press enter
 - [ ] zoom in, then press 0 to see the whole graph again
 - [ ] open a second window: it gets its own centre

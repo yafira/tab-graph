@@ -1126,7 +1126,8 @@ function openMenu(node, px, py) {
         if (ids.length > 1) await api.tabs.move(ids.slice(1), { windowId: win.id, index: -1 })
       }),
       rule(),
-      item('put all away', () => putAway(tabs, node.label)),
+      // pinned tabs are never put away
+      ...(tabs.some((t) => !t.pinned && reopenable(t)) ? [item('put all away', () => putAway(tabs, node.label))] : []),
       item('close all ' + ids.length + ' tabs', () => closeTabs(tabs), true)
     )
   } else {
@@ -1499,7 +1500,7 @@ function grouped() {
     for (const t of tabs) group.append(rowFor(t))
     inner.append(group)
   }
-  if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : 'no other tabs are open.'))
+  if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : nothing() + '.'))
   return inner
 }
 
@@ -1528,7 +1529,7 @@ function timeline() {
     for (const t of list) group.append(rowFor(t, site(t.url)))
     inner.append(group)
   }
-  if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : 'no other tabs are open.'))
+  if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : nothing() + '.'))
   return inner
 }
 
@@ -1664,11 +1665,11 @@ function setLook(theme, color) {
 for (const t of ['light', 'dark']) $('theme-' + t).onclick = () => keepLook('theme', t)
 $('color').onclick = () => keepLook('color', pastel ? 'ink' : 'pastel')
 
-// loose tabs or all tabs. remembered too
+// loose, pinned or all tabs. remembered too
+const SCOPES = ['loose', 'pinned', 'all']
 function setScope(next) {
   scope = next
-  $('scope-loose').setAttribute('aria-pressed', scope === 'loose')
-  $('scope-all').setAttribute('aria-pressed', scope === 'all')
+  for (const x of SCOPES) $('scope-' + x).setAttribute('aria-pressed', scope === x)
   try { localStorage.setItem('tab-graph-scope', scope) } catch (err) {}
   closeMenu()
   resettle = true
@@ -1686,8 +1687,7 @@ function setSpaceScope(next) {
 $('space-here').onclick = () => setSpaceScope('here')
 $('space-all').onclick = () => setSpaceScope('all')
 
-$('scope-loose').onclick = () => setScope('loose')
-$('scope-all').onclick = () => setScope('all')
+for (const x of SCOPES) $('scope-' + x).onclick = () => setScope(x)
 
 for (const v of VIEWS) $('view-' + v).onclick = () => setView(v)
 list.addEventListener('scroll', closeMenu)
@@ -1704,6 +1704,8 @@ let timer = 0
 const NO_GROUP = -1
 const loose = (t) => !t.pinned && (t.groupId == null || t.groupId === NO_GROUP)
 let scope = 'loose'
+// what to say when there's nothing to show
+const nothing = () => (scope === 'pinned' ? 'no pinned tabs' : scope === 'loose' ? 'no loose tabs' : 'no other tabs are open')
 let resettle = false
 
 async function refresh() {
@@ -1713,7 +1715,8 @@ async function refresh() {
   if (spaces.length > 1 && spaceScope === 'here') all = all.filter((t) => !t.space || t.space === spaceHere || t.space === 'essentials')
   // tab graph leaves itself out, also when it's open in a tab and the sidebar
   const tabs = all.filter((t) => t.id !== selfId && !(t.url || '').startsWith(ownPage))
-  const scoped = scope === 'all' ? tabs : tabs.filter(loose)
+  const scoped = scope === 'all' ? tabs : tabs.filter(scope === 'pinned' ? (t) => t.pinned : loose)
+  $('empty').textContent = nothing()
   // count tags among the tabs in view, for the tag row
   tagCounts = {}
   for (const t of scoped) {
@@ -1776,7 +1779,8 @@ async function start() {
     const saved = localStorage.getItem('tab-graph-view')
     setView(VIEWS.includes(saved) ? saved : 'graph')
     if (localStorage.getItem('tab-graph-group') === 'tag') setGroup('tag')
-    if (localStorage.getItem('tab-graph-scope') === 'all') setScope('all')
+    const which = localStorage.getItem('tab-graph-scope')
+    if (SCOPES.includes(which)) setScope(which)
     if (localStorage.getItem('tab-graph-spaces') === 'here') setSpaceScope('here')
   } catch (err) {}
   if (side) document.body.classList.add('side')

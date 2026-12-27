@@ -25,6 +25,7 @@ your window sits in the middle. every website you have a few tabs open on become
 - reopen the last tab you closed
 - press / to search, and enter to go to the first match
 - tag tabs, then filter to one tag, or to the untagged ones still waiting to be sorted
+- see just your loose tabs, just your pinned ones, or everything
 - find duplicate tabs and close the extra copies
 - find tabs you haven't opened in a week or a month, and close them in one go
 - put tabs away on a shelf to open again later
