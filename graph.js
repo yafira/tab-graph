@@ -866,6 +866,20 @@ function closeMenu() {
   menu.hidden = true
 }
 
+// one line for the first time. it goes for good once you press got it or right-click something
+let hinted = false
+try { hinted = !!localStorage.getItem('tab-graph-hinted') } catch (err) {}
+function showHint() {
+  $('hint').hidden = hinted || view !== 'graph' || !inView.length
+}
+function doneHinting() {
+  if (hinted) return
+  hinted = true
+  try { localStorage.setItem('tab-graph-hinted', '1') } catch (err) {}
+  showHint()
+}
+$('hint-ok').onclick = doneHinting
+
 // where the keyboard was before the menu opened, so escape can go back there
 let menuFrom = null
 function leaveMenu() {
@@ -1127,6 +1141,7 @@ function goTo(t) {
 function openMenu(node, px, py) {
   const rule = () => document.createElement('hr')
   const parts = []
+  if (node && node.kind !== 'win') doneHinting()
   if (node && node.kind === 'tab') {
     const t = node.tab
     const muted = t.mutedInfo && t.mutedInfo.muted
@@ -1661,6 +1676,7 @@ function setView(next) {
   $('legend').hidden = view !== 'graph'
   list.hidden = view === 'graph'
   $('empty').hidden = view !== 'graph' || first || inView.length > 0
+  showHint()
   // nothing on the graph stays picked, so delete can't close a tab you can't see
   hover = null
   keyed = false
@@ -1786,6 +1802,7 @@ async function refresh() {
   if (tagFilter && !tagCounts[tagFilter]) { tagFilter = null; asking = false }
   const kept = scoped.filter(passes)
   inView = kept
+  showHint()
   build(kept)
   drawTagbar()
   const names = { [UNTAGGED]: 'untagged', [DUPES]: 'duplicates', [WEEK]: 'not opened in a week', [MONTH]: 'not opened in a month' }
