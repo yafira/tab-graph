@@ -36,6 +36,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const zen = api.zenSpaces || null
 let spaces = []
 let spaceHere = null
+let lockedSpaces = []
 let spaceScope = 'all'
 let zenFailed = false
 async function readTabs() {
@@ -44,6 +45,7 @@ async function readTabs() {
     const got = await zen.read()
     spaces = got.spaces
     spaceHere = got.here
+    lockedSpaces = got.locked || []
     return got.tabs
   } catch (err) {
     // zen changed underneath us, so carry on without workspaces, and say so once
@@ -1038,6 +1040,24 @@ async function bringBack(tabs) {
   return back
 }
 
+// where a shelf's tabs came from. by id, or by name if it came from another browser's backup.
+// null if that workspace is gone, or there are no workspaces
+const spaceOf = (shelf) => (shelf.space && (spaces.find((s) => s.id === shelf.space.id) || spaces.find((s) => s.name === shelf.space.name))) || null
+// a locked workspace keeps its shelf to itself too
+const openShelves = () => shelves.filter((x) => !x.space || !lockedSpaces.includes(x.space.id))
+const sameShelf = (x, name, space) => x.name === name && (x.space ? x.space.id : null) === (space ? space.id : null)
+
+// open a page from a shelf, back in its workspace. says whether it opened
+async function reopen(x, shelf, show) {
+  const space = spaceOf(shelf)
+  const tab = await api.tabs.create({ url: x.url, active: show && !space }).catch(() => null)
+  if (tab && space) {
+    await zen.moveTo(tab.id, space.id).catch(() => {})
+    if (show) await zen.goTo(tab.id).catch(() => {})
+  }
+  return !!tab
+}
+
 // take pages off a shelf by address, since the shelf may have changed since it was drawn
 function takeOff(id, urls) {
   shelves = shelves
@@ -1089,9 +1109,11 @@ async function loadBackup(file) {
   let added = 0
   for (const from of Array.isArray(data.shelves) ? data.shelves : []) {
     if (!from || !text(from.name) || !Array.isArray(from.items)) continue
-    let to = nextShelves.find((x) => x.name === from.name)
+    const space = from.space && text(from.space.id) && text(from.space.name) ? { id: from.space.id, name: from.space.name } : null
+    let to = nextShelves.find((x) => sameShelf(x, from.name, space))
     if (!to) {
       to = { id: Date.now().toString(36) + '-' + nextShelves.length, name: from.name, items: [], at: Number(from.at) || Date.now() }
+      if (space) to.space = space
       nextShelves.push(to)
     }
     for (const x of from.items) {
@@ -1115,22 +1137,32 @@ async function loadBackup(file) {
 }
 
 // putting tabs away closes them onto a shelf, to open again later.
-// a shelf is named after what went on it, and putting more away under that name adds to it
+// a shelf is named after what went on it, and putting more away under that name adds to it.
+// each workspace has shelves of its own
 const reopenable = (t) => /^(https?|ftp):/.test(t.url || '')
 async function putAway(tabs, name) {
   tabs = tabs.filter((t) => !t.pinned && t.id !== selfId && reopenable(t))
   if (!tabs.length) return
-  const old = shelves.find((x) => x.name === name)
-  const shelf = old ? { ...old, items: [...old.items] } : { id: Date.now().toString(36), name, items: [] }
+  let next = shelves
   const added = []
+  const filled = new Map()
   for (const t of tabs) {
+    const space = spaces.find((s) => s.id === t.space) || null
+    let shelf = filled.get(space)
+    if (!shelf) {
+      const old = shelves.find((x) => sameShelf(x, name, space))
+      shelf = old ? { ...old, items: [...old.items] } : { id: Date.now().toString(36) + '-' + filled.size, name, items: [] }
+      if (space) shelf.space = { id: space.id, name: space.name }
+      shelf.at = Date.now()
+      filled.set(space, shelf)
+      next = next.filter((x) => x !== old)
+    }
     if (shelf.items.some((x) => x.url === t.url)) continue
-    added.push(t.url)
+    added.push({ id: shelf.id, url: t.url })
     const fav = t.favIconUrl && /^https?:/.test(t.favIconUrl) ? t.favIconUrl : ''
     shelf.items.push({ url: t.url, title: t.title || '', fav })
   }
-  shelf.at = Date.now()
-  const next = [shelf, ...shelves.filter((x) => x !== old)]
+  next = [...filled.values(), ...next]
   // the tabs only close once the shelf is saved. if saving fails, nothing closes
   await save({ shelves: next })
   shelves = next
@@ -1139,7 +1171,7 @@ async function putAway(tabs, name) {
   // undoing opens them first, then takes them off the shelf
   say('put away ' + many(tabs.length), async () => {
     const back = await bringBack(tabs)
-    takeOff(shelf.id, added.filter((u) => back.includes(u)))
+    for (const shelf of filled.values()) takeOff(shelf.id, added.filter((x) => x.id === shelf.id && back.includes(x.url)).map((x) => x.url))
   })
 }
 
@@ -1626,13 +1658,18 @@ function shelfView() {
     const d = Math.floor((Date.now() - at) / DAY)
     return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 7 ? d + ' days ago' : new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   }
+  // with workspaces, shelves sit together in the order zen has them. each one is newest first
+  const place = (x) => { const s = spaceOf(x); return s ? spaces.indexOf(s) : spaces.length }
+  const showing = openShelves()
+    .filter((x) => spaces.length < 2 || spaceScope === 'all' || !x.space || (spaceOf(x) || {}).id === spaceHere)
+    .sort((a, b) => place(a) - place(b))
   // a page that won't open stays on the shelf
-  const reopen = (x, active) => api.tabs.create({ url: x.url, active }).then(() => true, () => false)
-  for (const shelf of shelves) {
+  for (const shelf of showing) {
+    const from = (spaceOf(shelf) || shelf.space || {}).name
     const items = shelf.items.filter((x) => !query || (x.title + ' ' + x.url).toLowerCase().includes(query))
     if (!items.length) continue
     const group = el('div', 'group')
-    const head = groupHead(shelf.name, shelf.items.length + (shelf.items.length === 1 ? ' tab · ' : ' tabs · ') + day(shelf.at || 0), pastel && tint(shelf.name))
+    const head = groupHead(shelf.name + (from ? ' · ' + from : ''), shelf.items.length + (shelf.items.length === 1 ? ' tab · ' : ' tabs · ') + day(shelf.at || 0), pastel && tint(shelf.name))
     if (letting === shelf.id) {
       const yes = el('button', '', 'yes, let go')
       yes.onclick = () => { letting = null; takeOff(shelf.id, shelf.items.map((x) => x.url)) }
@@ -1644,7 +1681,7 @@ function shelfView() {
       open.onclick = async () => {
         open.disabled = true
         const opened = []
-        for (const x of shelf.items) if (await reopen(x, false)) opened.push(x.url)
+        for (const x of shelf.items) if (await reopen(x, shelf, false)) opened.push(x.url)
         takeOff(shelf.id, opened)
       }
       const drop = el('button', '', 'let go')
@@ -1660,7 +1697,7 @@ function shelfView() {
       go.append(el('span', 'mark', ''), el('span', 'title', x.title || x.url), el('span', 'path', ltr(site(x.url))))
       // opening one takes it off the shelf
       go.onclick = async () => {
-        if (await reopen(x, true)) takeOff(shelf.id, [x.url])
+        if (await reopen(x, shelf, true)) takeOff(shelf.id, [x.url])
       }
       const drop = el('button', 'x', '×')
       drop.dataset.key = 'x' + shelf.id + x.url
@@ -1671,12 +1708,12 @@ function shelfView() {
     }
     inner.append(group)
   }
-  if (inner.children.length === 1) inner.append(el('p', 'none', query ? 'nothing on the shelf matches that search.' : 'nothing put away yet. right-click a tab or a website and choose put away.'))
+  if (inner.children.length === 1) inner.append(el('p', 'none', query ? 'nothing on the shelf matches that search.' : openShelves().length ? 'nothing on the shelf from this workspace.' : 'nothing put away yet. right-click a tab or a website and choose put away.'))
   return inner
 }
 
 function setShelfCount() {
-  const n = shelves.reduce((sum, x) => sum + x.items.length, 0)
+  const n = openShelves().reduce((sum, x) => sum + x.items.length, 0)
   $('view-shelf').textContent = n ? 'shelf ' + n : 'shelf'
 }
 
@@ -1816,6 +1853,7 @@ async function refresh() {
   if (tagFilter && !tagCounts[tagFilter]) { tagFilter = null; asking = false }
   const kept = scoped.filter(passes)
   inView = kept
+  setShelfCount()
   showHint()
   build(kept)
   drawTagbar()

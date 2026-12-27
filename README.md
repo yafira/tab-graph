@@ -100,7 +100,7 @@ a temporary add-on goes away when the browser restarts. your tags and shelf usua
 
 ## zen workspaces
 
-zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. **this workspace** and **all workspaces** switch what's shown, and clicking a tab takes you to its workspace. undo puts tabs back in the workspace they came from. tabs in a locked workspace stay out of it until you unlock it.
+zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. **this workspace** and **all workspaces** switch what's shown, and clicking a tab takes you to its workspace. undo puts tabs back in the workspace they came from, and so does the shelf. tabs in a locked workspace stay out of it until you unlock it.
 
 1. run `npm install` once, then `npm run build:zen`
 2. in `about:config`, set `extensions.experiments.enabled` to `true`. it lets add-ons that aren't in the store use zen's insides, so only load ones you trust
@@ -118,7 +118,7 @@ it uses zen's own workspace code, which can change with any update. it was teste
 ## what it can't do yet
 
 - zen workspaces: only the zen build can see them. the regular one shows the workspace you're in
-- putting tabs away doesn't remember their workspace. opening one from the shelf puts it in the one you're in
+- the shelf only knows the workspace of tabs you put away from the zen build. anything else opens in the one you're in
 - private windows: it's switched off there, so nothing from them gets saved to your tags or shelf
 - chrome: it's firefox-only for now
 

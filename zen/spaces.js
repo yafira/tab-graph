@@ -23,6 +23,7 @@ this.zenSpaces = class extends ExtensionAPI {
 
     function read() {
       const spaces = new Map()
+      const locked = new Set()
       const found = new Map()
       let here = null
       windows().forEach((win, i) => {
@@ -30,7 +31,7 @@ this.zenSpaces = class extends ExtensionAPI {
         const known = new Set()
         for (const s of zen ? zen.getWorkspaces() : []) {
           // a locked workspace keeps its name and tabs to itself
-          if (isLocked(zen, s.uuid)) continue
+          if (isLocked(zen, s.uuid)) { locked.add(s.uuid); continue }
           known.add(s.uuid)
           if (!spaces.has(s.uuid)) spaces.set(s.uuid, { id: s.uuid, name: s.name || 'workspace' })
         }
@@ -49,7 +50,7 @@ this.zenSpaces = class extends ExtensionAPI {
           if (!found.has(key) || found.get(key).real < real) found.set(key, { tab, real })
         }
       })
-      return { spaces: [...spaces.values()], here, tabs: [...found.values()].map((x) => x.tab) }
+      return { spaces: [...spaces.values()], locked: [...locked], here, tabs: [...found.values()].map((x) => x.tab) }
     }
 
     return {
