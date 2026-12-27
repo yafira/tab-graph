@@ -39,6 +39,10 @@
   </div>
 </header>
 <nav class="tagbar" id="tagbar" aria-label="filter by tag" hidden></nav>
+<div class="tip" id="hint" hidden>
+  <span>right-click a tab to tag it, close it or put it on the shelf</span>
+  <button id="hint-ok">got it</button>
+</div>
 <main>
   <canvas id="canvas" role="img" aria-label="your open tabs drawn as a graph, grouped by website"></canvas>
   <div class="legend" id="legend">
@@ -53,10 +57,6 @@
     <span></span>
   </div>
   <div class="menu" id="menu" role="menu" hidden></div>
-  <div class="note hint" id="hint" hidden>
-    <span>right-click a tab to tag it, close it or put it on the shelf</span>
-    <button id="hint-ok">got it</button>
-  </div>
   <div class="note" id="note" role="status" hidden></div>
   <p class="empty" id="empty" hidden></p>
 </main>
