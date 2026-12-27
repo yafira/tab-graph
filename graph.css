@@ -240,7 +240,7 @@ canvas.grabbing { cursor: grabbing; }
   flex: 1 1 0;
   min-width: 0;
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) minmax(0, 0.45fr) minmax(0, 0.3fr);
+  grid-template-columns: 14px minmax(0, 1fr) minmax(0, 0.38fr) minmax(0, 0.44fr);
   align-items: baseline;
   gap: 10px;
   padding: 7px 8px;

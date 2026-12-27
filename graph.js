@@ -1507,7 +1507,10 @@ function rowFor(t, where) {
   // ▸ marks the tab showing in its window
   go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', ltr(where != null ? where : path(t.url))))
   const flags = [...tagsOf(t).map((x) => '#' + x), dupes[sameAs(t)] > 1 && dupes[sameAs(t)] + '×', ago(t), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
-  go.append(el('span', 'flags', flags))
+  const notes = el('span', 'flags', flags)
+  // the whole thing on hover, in case there are too many tags to fit
+  notes.title = flags
+  go.append(notes)
   go.onclick = () => act(() => goTo(t))
   const x = el('button', 'x', '×')
   x.dataset.key = 'x' + t.id
