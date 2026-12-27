@@ -18,8 +18,9 @@ const WEEK = 7 * 86400000
 async function sleepOld() {
   const { autosleep } = await browser.storage.local.get('autosleep')
   if (!autosleep) return
-  const tabs = await browser.tabs.query({ discarded: false })
-  const old = tabs.filter((t) => !t.active && !t.pinned && !t.audible && t.lastAccessed && Date.now() - t.lastAccessed > WEEK && !t.url.startsWith(page))
+  // the zen build can see every workspace
+  const tabs = browser.zenSpaces ? (await browser.zenSpaces.read()).tabs : await browser.tabs.query({})
+  const old = tabs.filter((t) => !t.discarded && !t.active && !t.pinned && !t.audible && t.lastAccessed && Date.now() - t.lastAccessed > WEEK && !t.url.startsWith(page))
   if (old.length) await browser.tabs.discard(old.map((t) => t.id)).catch(() => {})
 }
 // only set the alarm if it isn't there, or every wake-up would start the hour again

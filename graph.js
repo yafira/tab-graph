@@ -32,6 +32,27 @@ let keyed = false
 const side = location.search.includes('side')
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
+// zen's workspaces. only the zen build can see them, everywhere else this stays empty
+const zen = api.zenSpaces || null
+let spaces = []
+let spaceHere = null
+let spaceScope = 'all'
+async function readTabs() {
+  if (!zen) return api.tabs.query({})
+  try {
+    const got = await zen.read()
+    spaces = got.spaces
+    spaceHere = got.here
+    return got.tabs
+  } catch (err) {
+    // zen changed underneath us, so carry on without workspaces
+    spaces = []
+    return api.tabs.query({})
+  }
+}
+// what a tab sits around: its workspace, or its window when there are no workspaces
+const placeOf = (t) => t.space || 'w' + t.windowId
+
 // favicons load once and are kept
 const icons = new Map()
 function icon(url) {
@@ -69,7 +90,8 @@ let tagFilter = null
 const UNTAGGED = ' untagged'
 const keyOf = (url) => (url || '').split('#')[0]
 // duplicates compare the whole address, since some sites (gmail) put the page after the #
-const sameAs = (t) => t.url || ''
+// the same page in two workspaces is there on purpose
+const sameAs = (t) => (t.space || '') + ' ' + (t.url || '')
 
 // tidying. the special filters start with a space so they can never clash with a tag
 const DUPES = ' duplicates'
@@ -203,6 +225,7 @@ function build(tabs) {
   links = []
   index = {}
 
+  const shift = {}
   function add(id, near, spread, props) {
     const prev = old[id]
     const a = angle(id)
@@ -219,50 +242,89 @@ function build(tabs) {
     return node
   }
 
-  const windows = [...new Set(tabs.map((t) => t.windowId))]
-  windows.forEach((id, i) => {
-    add('w' + id, { x: i * 500, y: 0 }, 0, {
-      kind: 'win', r: 9, charge: 60,
-      label: windows.length > 1 ? 'window ' + (i + 1) : 'tabs'
-    })
-  })
+  // one centre for each window, or for each workspace in the order zen has them
+  const order = ['essentials', ...spaces.map((s) => s.id)]
+  const rank = (p) => (order.indexOf(p) + 1 || order.length + 1)
+  const places = [...new Set(tabs.map(placeOf))].sort((a, b) => rank(a) - rank(b))
+  const plain = places.filter((p) => rank(p) > order.length)
+  const nameOf = (p) => {
+    const s = spaces.find((x) => x.id === p)
+    if (s) return s.name
+    if (p === 'essentials') return p
+    return plain.length > 1 || places.length > 1 ? 'window ' + (plain.indexOf(p) + 1) : 'tabs'
+  }
 
   tagFreq = {}
   for (const t of tabs) for (const tag of tagsOf(t)) tagFreq[tag] = (tagFreq[tag] || 0) + 1
 
-  // group each window's tabs by site
+  // group each place's tabs by site
   const groups = {}
   for (const t of tabs) {
-    const key = t.windowId + ' ' + hubOf(t)
+    const key = placeOf(t) + ' ' + hubOf(t)
     ;(groups[key] = groups[key] || []).push(t)
   }
 
   // the more one-tab websites there are, the more room the rings get
   const lone = {}
-  for (const list of Object.values(groups)) if (list.length === 1) lone[list[0].windowId] = (lone[list[0].windowId] || 0) + 1
+  for (const list of Object.values(groups)) if (list.length === 1) lone[placeOf(list[0])] = (lone[placeOf(list[0])] || 0) + 1
+
+  // set the centres out in a grid, far enough apart for what's around each one
+  const reach = {}
+  for (const p of places) reach[p] = 110
+  for (const list of Object.values(groups)) {
+    const p = placeOf(list[0]), m = lone[p] || 0
+    const far = list.length > 1 ? 200 + 14 * Math.sqrt(list.length) + Math.min(150, 4 * m) : 135 + Math.min(70, 2 * m)
+    reach[p] = Math.max(reach[p], Math.ceil(far * 0.72 / 40) * 40)
+  }
+  const across = Math.ceil(Math.sqrt(places.length))
+  const wide = stretch()
+  let top = 0
+  for (let i = 0; i < places.length; i += across) {
+    const line = places.slice(i, i + across)
+    const tall = Math.max(...line.map((p) => reach[p]))
+    const span = line.reduce((sum, p) => sum + reach[p] * 2, 0)
+    let left = -span / 2
+    line.forEach((p) => {
+      const at = places.length === 1 ? { x: 0, y: 0 } : { x: (left + reach[p]) * wide, y: (top + tall) / wide }
+      left += reach[p] * 2
+      const node = add('c' + p, at, 0, { kind: 'win', r: 9, charge: 60, label: nameOf(p) })
+      // when a centre has to move, what's around it moves along
+      const was = old[node.id]
+      node.homeX = at.x
+      node.homeY = at.y
+      shift[p] = was ? { x: at.x - was.homeX, y: at.y - was.homeY } : { x: 0, y: 0 }
+      node.x += shift[p].x
+      node.y += shift[p].y
+    })
+    top += tall * 2
+  }
 
   let sites = 0
   shown = []
   for (const key in groups) {
     const list = groups[key]
-    const win = index['w' + list[0].windowId]
+    const win = index['c' + placeOf(list[0])]
+    const move = shift[placeOf(list[0])]
     const host = hubOf(list[0])
     let parent = win
     if (list.length > 1) {
       sites += 1
       const fav = list.find((t) => t.favIconUrl)
-      parent = add('s' + key, win, 160, { kind: 'site', r: 11, charge: 40, label: host, host, fav: groupBy === 'site' && fav && fav.favIconUrl, count: list.length })
-      links.push({ a: win.id, b: parent.id, kind: 'spoke', len: 130 + 9 * Math.sqrt(list.length) + Math.min(150, 4 * (lone[list[0].windowId] || 0)) })
+      parent = add('s' + key, win, 160, { kind: 'site', r: 11, charge: 40, label: host, host, fav: groupBy === 'site' && fav && fav.favIconUrl, count: list.length, home: win })
+      links.push({ a: win.id, b: parent.id, kind: 'spoke', len: 130 + 9 * Math.sqrt(list.length) + Math.min(150, 4 * (lone[placeOf(list[0])] || 0)) })
+      if (old[parent.id]) { parent.x += move.x; parent.y += move.y }
     }
-    shown.push({ key, host, tabs: list, hub: list.length > 1 ? 's' + key : null, win: windows.length > 1 ? windows.indexOf(list[0].windowId) + 1 : 0 })
+    shown.push({ key, host, tabs: list, hub: list.length > 1 ? 's' + key : null, place: places.length > 1 ? nameOf(placeOf(list[0])) : '' })
     for (const t of list) {
       const alone = list.length === 1
-      add('t' + t.id, parent, alone ? 110 : 40, {
+      const node = add('t' + t.id, parent, alone ? 110 : 40, {
         kind: 'tab', tab: t, alone, host,
         r: alone ? 4.5 : 3.5, charge: alone ? 22 : 12,
-        label: alone ? host : ''
+        label: alone ? host : '',
+        home: win
       })
-      links.push({ a: parent.id, b: 't' + t.id, kind: alone ? 'spoke' : 'leaf', len: alone ? 95 + Math.min(70, 2 * lone[t.windowId]) : 26 + 5 * Math.sqrt(list.length) })
+      if (old[node.id]) { node.x += move.x; node.y += move.y }
+      links.push({ a: parent.id, b: 't' + t.id, kind: alone ? 'spoke' : 'leaf', len: alone ? 95 + Math.min(70, 2 * lone[placeOf(t)]) : 26 + 5 * Math.sqrt(list.length) })
     }
   }
 
@@ -272,11 +334,11 @@ function build(tabs) {
       for (const tag of tagsOf(t)) {
         if (hubOf(t) === '#' + tag) continue
         // every tag gets a hub, even one whose tabs all sit under other tags
-        const id = 's' + t.windowId + ' #' + tag
+        const id = 's' + placeOf(t) + ' #' + tag
         let hub = index[id]
         if (!hub) {
-          const win = index['w' + t.windowId]
-          hub = add(id, win, 160, { kind: 'site', r: 11, charge: 40, label: '#' + tag, host: '#' + tag, count: tagFreq[tag] })
+          const win = index['c' + placeOf(t)]
+          hub = add(id, win, 160, { kind: 'site', r: 11, charge: 40, label: '#' + tag, host: '#' + tag, count: tagFreq[tag], home: win })
           links.push({ a: win.id, b: id, kind: 'spoke', len: 150 })
         }
         links.push({ a: id, b: 't' + t.id, kind: 'also', len: 90 })
@@ -301,7 +363,7 @@ function build(tabs) {
 
   alone = nodes.filter((n) => n.alone).length
   const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
-  $('counts').textContent = [count(tabs.length, 'tab'), count(Object.keys(groups).length, groupBy === 'tag' ? 'group' : 'site'), count(windows.length, 'window')].join(' · ')
+  $('counts').textContent = [count(tabs.length, 'tab'), count(Object.keys(groups).length, groupBy === 'tag' ? 'group' : 'site'), spaces.length ? count(places.filter((p) => p !== 'essentials').length, 'workspace') : count(places.length, 'window')].join(' · ')
   $('legend-hub').textContent = groupBy === 'tag' ? 'tag with 2 or more tabs' : 'website with 2 or more tabs'
   $('empty').hidden = tabs.length > 0 || view !== 'graph'
 }
@@ -345,8 +407,9 @@ function tick() {
   for (const n of nodes) {
     // windows stay put and everything settles around them
     if (n.held || n.kind === 'win') { n.vx = 0; n.vy = 0; continue }
-    n.vx -= n.x * 0.002 / wide
-    n.vy -= n.y * 0.002 * wide
+    const home = n.home || n
+    n.vx -= (n.x - home.x) * 0.002 / wide
+    n.vy -= (n.y - home.y) * 0.002 * wide
     n.vx *= 0.8; n.vy *= 0.8
     // a speed limit, so nothing can fly off the screen
     const speed = Math.hypot(n.vx, n.vy)
@@ -764,8 +827,7 @@ async function release(e) {
     if (e.shiftKey) {
       await closeTabs([node.tab])
     } else {
-      await api.tabs.update(node.tab.id, { active: true })
-      await api.windows.update(node.tab.windowId, { focused: true })
+      await goTo(node.tab)
     }
   } catch (err) {
     // the tab was already gone. the next refresh clears it
@@ -850,10 +912,21 @@ note.addEventListener('pointerenter', () => clearTimeout(noteTimer))
 note.addEventListener('pointerleave', waitNote)
 const many = (n) => n + (n === 1 ? ' tab' : ' tabs')
 
+// close tabs and say which ones closed. the zen build has its own way, safe across workspaces
+async function shut(tabs) {
+  const ids = tabs.map((t) => t.id)
+  if (!zen) {
+    await api.tabs.remove(ids)
+    return tabs
+  }
+  const closed = new Set(await zen.close(ids))
+  return tabs.filter((t) => closed.has(t.id))
+}
+
 // close tabs and offer to bring them back
 async function closeTabs(tabs) {
-  await api.tabs.remove(tabs.map((t) => t.id))
-  say('closed ' + many(tabs.length), () => bringBack(tabs))
+  const gone = await shut(tabs)
+  if (gone.length) say('closed ' + many(gone.length), () => bringBack(gone))
 }
 
 // bring closed tabs back. the browser remembers the last 25 or so with their history and place,
@@ -864,10 +937,13 @@ async function bringBack(tabs) {
   const back = []
   const take = (url) => {
     const i = left.findIndex((t) => t.url === url)
-    if (i < 0) return false
-    back.push(left.splice(i, 1)[0].url)
-    return true
+    if (i < 0) return null
+    const t = left.splice(i, 1)[0]
+    back.push(t.url)
+    return t
   }
+  // in zen, back to the workspace it was in
+  const settleIn = (tab, t) => (zen && tab && t && t.space && t.space !== 'essentials' ? zen.moveTo(tab.id, t.space).catch(() => {}) : null)
   try {
     for (const s of await api.sessions.getRecentlyClosed()) {
       if (!left.length) break
@@ -875,7 +951,10 @@ async function bringBack(tabs) {
       const urls = s.tab ? [s.tab.url] : s.window && s.window.tabs ? s.window.tabs.map((t) => t.url) : []
       if (!urls.length || !urls.every((u) => left.some((t) => t.url === u))) continue
       const id = (s.tab || s.window).sessionId
-      if (await api.sessions.restore(id).then(() => true, () => false)) urls.forEach(take)
+      const got = await api.sessions.restore(id).catch(() => null)
+      if (!got) continue
+      const taken = urls.map(take)
+      if (s.tab) await settleIn(got.tab, taken[0])
     }
   } catch (err) {}
   const open = new Set((await api.windows.getAll()).map((x) => x.id))
@@ -883,8 +962,8 @@ async function bringBack(tabs) {
     const made = { url: t.url, active: false, pinned: t.pinned }
     if (open.has(t.windowId)) { made.windowId = t.windowId; made.index = t.index }
     // a place that no longer exists shouldn't stop the tab from opening
-    const ok = await api.tabs.create(made).catch(() => api.tabs.create({ url: t.url, active: false })).then(() => true, () => false)
-    if (ok) take(t.url)
+    const tab = await api.tabs.create(made).catch(() => api.tabs.create({ url: t.url, active: false })).catch(() => null)
+    if (tab) await settleIn(tab, take(t.url))
   }
   // stay on the page you were on
   if (here) await goTo(here).catch(() => {})
@@ -990,7 +1069,7 @@ async function putAway(tabs, name) {
   await save({ shelves: next })
   shelves = next
   setShelfCount()
-  await api.tabs.remove(tabs.map((t) => t.id))
+  tabs = await shut(tabs)
   // undoing opens them first, then takes them off the shelf
   say('put away ' + many(tabs.length), async () => {
     const back = await bringBack(tabs)
@@ -999,6 +1078,7 @@ async function putAway(tabs, name) {
 }
 
 function goTo(t) {
+  if (zen) return zen.goTo(t.id)
   return api.tabs.update(t.id, { active: true }).then(() => api.windows.update(t.windowId, { focused: true }))
 }
 
@@ -1403,7 +1483,7 @@ function grouped() {
     if (!tabs.length) continue
     const group = el('div', 'group')
     const fav = groupBy === 'site' ? g.tabs.find((t) => t.favIconUrl && !t.favIconUrl.startsWith('chrome:')) : null
-    const head = groupHead(g.host + (g.win ? ' · window ' + g.win : ''), g.tabs.length > 1 ? g.tabs.length + ' tabs' : '', pastel && tint(g.host), groupBy === 'site' ? (fav ? fav.favIconUrl : '') : undefined)
+    const head = groupHead(g.host + (g.place ? ' · ' + g.place : ''), g.tabs.length > 1 ? g.tabs.length + ' tabs' : '', pastel && tint(g.host), groupBy === 'site' ? (fav ? fav.favIconUrl : '') : undefined)
     if (g.tabs.length > 1) {
       // with a search on, only the rows showing
       const all = el('button', '', tabs.length < g.tabs.length ? 'close these ' + tabs.length : 'close all')
@@ -1594,6 +1674,18 @@ function setScope(next) {
   resettle = true
   if (!first) refresh()
 }
+// this workspace or all of them. only shows in the zen build, when there's more than one
+function setSpaceScope(next) {
+  spaceScope = next
+  for (const x of ['here', 'all']) $('space-' + x).setAttribute('aria-pressed', spaceScope === x)
+  try { localStorage.setItem('tab-graph-spaces', spaceScope) } catch (err) {}
+  closeMenu()
+  resettle = true
+  if (!first) refresh()
+}
+$('space-here').onclick = () => setSpaceScope('here')
+$('space-all').onclick = () => setSpaceScope('all')
+
 $('scope-loose').onclick = () => setScope('loose')
 $('scope-all').onclick = () => setScope('all')
 
@@ -1615,7 +1707,10 @@ let scope = 'loose'
 let resettle = false
 
 async function refresh() {
-  const all = await api.tabs.query({})
+  let all = await readTabs()
+  $('spaces').hidden = spaces.length < 2
+  // essentials are in every workspace, so they stay
+  if (spaces.length > 1 && spaceScope === 'here') all = all.filter((t) => !t.space || t.space === spaceHere || t.space === 'essentials')
   // tab graph leaves itself out, also when it's open in a tab and the sidebar
   const tabs = all.filter((t) => t.id !== selfId && !(t.url || '').startsWith(ownPage))
   const scoped = scope === 'all' ? tabs : tabs.filter(loose)
@@ -1682,6 +1777,7 @@ async function start() {
     setView(VIEWS.includes(saved) ? saved : 'graph')
     if (localStorage.getItem('tab-graph-group') === 'tag') setGroup('tag')
     if (localStorage.getItem('tab-graph-scope') === 'all') setScope('all')
+    if (localStorage.getItem('tab-graph-spaces') === 'here') setSpaceScope('here')
   } catch (err) {}
   if (side) document.body.classList.add('side')
   await loadSaved()
@@ -1699,6 +1795,7 @@ async function start() {
   for (const name of ['onCreated', 'onRemoved', 'onUpdated', 'onActivated', 'onAttached', 'onDetached', 'onReplaced']) {
     if (api.tabs[name]) api.tabs[name].addListener(later)
   }
+  if (zen) zen.onChanged.addListener(later)
 }
 
 start()

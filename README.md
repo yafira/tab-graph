@@ -92,6 +92,21 @@ it isn't on addons.mozilla.org yet. to try it with your own tabs:
 
 a temporary add-on goes away when the browser restarts. after changing the code, click "reload" next to it on the same page.
 
+## zen workspaces
+
+zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. **this workspace** and **all workspaces** switch what's shown, and clicking a tab takes you to its workspace. undo puts tabs back in the workspace they came from. tabs in a locked workspace stay out of it until you unlock it.
+
+1. run `npm run build:zen`
+2. in `about:config`, set `extensions.experiments.enabled` to `true`. it lets add-ons that aren't in the store use zen's insides, so only load ones you trust
+3. go to `about:debugging#/runtime/this-firefox`, click "load temporary add-on" and pick `manifest.json` from `build/zen`
+4. remove the regular tab graph there if it's loaded, so you don't have two
+
+it's a separate add-on with its own tags and shelf. to bring yours over, save a backup in the regular one and load it here.
+
+to try it in a fresh, empty zen instead, run `npm run start:zen`.
+
+it uses zen's own workspace code, which can change with any update. it was tested on zen 1.28b. addons.mozilla.org doesn't take add-ons like this, so only the regular build goes there.
+
 ## testing
 
 with the extension loaded, run through these with a handful of real tabs open:
@@ -106,7 +121,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] press / and search for a site, then press enter
 - [ ] zoom in, then press 0 to see the whole graph again
 - [ ] open a second window: it gets its own centre
-- [ ] switch zen workspaces and check what shows up
+- [ ] in the zen build, click a tab in another workspace, then close one there and undo
 - [ ] tag a tab, filter by that tag, then restart zen and check the tag is still there
 - [ ] open the same page twice, pick duplicates, close the extra copy
 - [ ] pick not opened in a week, press close, then press no
@@ -136,7 +151,8 @@ to keep it for yourself without a public listing, choose "on your own" when uplo
 
 ## what it can't do yet
 
-- zen workspaces and folders: extensions can't see them, so it groups by window and website only. tabs in other workspaces may not show up
+- zen workspaces: only the zen build can see them. the regular one shows the workspace you're in
+- putting tabs away doesn't remember their workspace. opening one from the shelf puts it in the one you're in
 - private windows: it's switched off there, so nothing from them gets saved to your tags or shelf
 - chrome: it's firefox-only for now
 
@@ -148,6 +164,7 @@ it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen clo
 
 - `manifest.json` the extension's setup
 - `icons/` the toolbar and store icons, made from `icon.svg`
+- `zen/` what the zen build adds: `spaces.js` reads workspaces, `schema.json` describes it, `build.mjs` puts it together in `build/zen`
 - `package.json` scripts for running, checking and packaging it with web-ext
 - `docs/store-listing.md` the text for addons.mozilla.org
 - `background.js` the toolbar button, and sleeping old tabs

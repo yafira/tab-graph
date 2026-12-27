@@ -1,0 +1,23 @@
+[
+  {
+    "namespace": "zenSpaces",
+    "description": "zen's workspaces, for tab graph",
+    "functions": [
+      { "name": "read", "type": "function", "async": true, "parameters": [] },
+      { "name": "goTo", "type": "function", "async": true, "parameters": [{ "name": "tabId", "type": "integer" }] },
+      {
+        "name": "close",
+        "type": "function",
+        "async": true,
+        "parameters": [{ "name": "tabIds", "type": "array", "items": { "type": "integer" } }]
+      },
+      {
+        "name": "moveTo",
+        "type": "function",
+        "async": true,
+        "parameters": [{ "name": "tabId", "type": "integer" }, { "name": "spaceId", "type": "string" }]
+      }
+    ],
+    "events": [{ "name": "onChanged", "type": "function", "parameters": [] }]
+  }
+]
