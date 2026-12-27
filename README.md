@@ -57,6 +57,12 @@ putting tabs away closes them onto the **shelf**, so you can open them again lat
 
 on the shelf, click a tab to open it again (it comes off the shelf), **open all** to bring a whole shelf back, or **let go** to forget it. pinned tabs are never put away.
 
+## pinned tabs into bookmarks
+
+switch to **pinned** and press **turn these N into bookmarks**. they go in your other bookmarks, in a **looseleaf** folder. in the zen build there's a folder for each workspace, and zen's folders stay folders inside it. essentials are left alone, and pages already bookmarked there aren't saved twice.
+
+once they're saved you can close the pinned tabs or keep them. to do one workspace at a time, pick **this workspace** first.
+
 ## backup
 
 your tags and shelf only live in this browser. on the shelf, press **save a backup** to keep them in a file, and **load a backup** to bring them back or move them to another browser. loading only adds, it never removes what's already there. both are in the right-click menu on empty space too.
@@ -124,7 +130,7 @@ it uses zen's own workspace code, which can change with any update. it was teste
 
 ## privacy
 
-it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs and undo), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away), and which views you picked, all inside your browser. a backup is only made when you ask for one.
+it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs and undo), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). it asks for `bookmarks` only if you turn pinned tabs into bookmarks. nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away), and which views you picked, all inside your browser. a backup is only made when you ask for one.
 
 ## files
 

@@ -11,6 +11,11 @@ this.zenSpaces = class extends ExtensionAPI {
     const { windowTracker, tabTracker } = ExtensionParent.apiManager.global
 
     const zenOf = (win) => (win.gZenWorkspaces && win.gZenWorkspaces.workspaceEnabled ? win.gZenWorkspaces : null)
+    // sleeping tabs aren't labelled with their workspace until they're first shown, so look where they sit
+    const spaceIdOf = (el) => {
+      const box = el.closest('zen-workspace')
+      return el.getAttribute('zen-workspace-id') || (box && box.id) || null
+    }
     const isLocked = (zen, id) => !!(zen.isSpaceLocked && zen.isSpaceLocked(id))
 
     // the window looseleaf is in comes first
@@ -39,10 +44,17 @@ this.zenSpaces = class extends ExtensionAPI {
         for (const el of zen ? zen.allStoredTabs : win.gBrowser.tabs) {
           if (el.closing || !extension.tabManager.canAccessTab(el)) continue
           const essential = el.hasAttribute('zen-essential')
-          const space = el.getAttribute('zen-workspace-id')
+          const space = spaceIdOf(el)
           if (zen && !essential && space && isLocked(zen, space)) continue
           const tab = extension.tabManager.convert(el)
           tab.space = essential ? 'essentials' : known.has(space) ? space : null
+          // the folders it's in, outermost first
+          const folders = []
+          for (let f = el.parentElement && el.parentElement.closest('zen-folder'); f; f = f.parentElement && f.parentElement.closest('zen-folder')) folders.unshift(f)
+          if (folders.length) {
+            tab.folders = folders.map((f) => f.label || 'folder')
+            tab.folderId = folders[folders.length - 1].id
+          }
           // zen mirrors a tab into every window, with a blank or sleeping stand-in where it isn't
           // showing. it's one tab, so it's listed once, and the real one wins
           const real = (tab.url === 'about:blank' ? 0 : 2) + (tab.discarded ? 0 : 1)
@@ -77,7 +89,10 @@ this.zenSpaces = class extends ExtensionAPI {
         // with some settings a match closes the whole window. returns the ones that closed
         async close(tabIds) {
           const closed = []
+          let n = 0
           for (const id of tabIds) {
+            // let the browser breathe when there are hundreds
+            if (++n % 20 === 0) await new Promise((r) => wait(r, 0))
             const el = tabTracker.getTab(id, null)
             if (!el || el.closing) continue
             el.documentGlobal.gBrowser.removeTab(el, { animate: false, closeWindowWithLastTab: false })
@@ -87,14 +102,16 @@ this.zenSpaces = class extends ExtensionAPI {
           return closed
         },
 
-        // put a tab in a workspace, for undo. says whether it's there now
-        async moveTo(tabId, spaceId) {
+        // put a tab in a workspace, and in its folder if it had one, for undo. says whether it's there now
+        async moveTo(tabId, spaceId, folderId) {
           const el = tabTracker.getTab(tabId)
           const win = windowTracker.getWindow(extension.tabManager.convert(el).windowId, context)
           const zen = zenOf(win)
           if (!zen || !zen.getWorkspaceFromId(spaceId) || el.hasAttribute('zen-essential')) return false
-          if (el.getAttribute('zen-workspace-id') !== spaceId) zen.moveTabToWorkspace(el, spaceId)
-          return el.getAttribute('zen-workspace-id') === spaceId
+          if (spaceIdOf(el) !== spaceId) zen.moveTabToWorkspace(el, spaceId)
+          const folder = folderId && win.document.getElementById(folderId)
+          if (folder && folder.isZenFolder && el.pinned && !folder.contains(el)) folder.addTabs([el])
+          return spaceIdOf(el) === spaceId
         },
 
         // workspaces switched, renamed, added, removed, locked or unlocked

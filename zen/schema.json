@@ -15,7 +15,7 @@
         "name": "moveTo",
         "type": "function",
         "async": true,
-        "parameters": [{ "name": "tabId", "type": "integer" }, { "name": "spaceId", "type": "string" }]
+        "parameters": [{ "name": "tabId", "type": "integer" }, { "name": "spaceId", "type": "string" }, { "name": "folderId", "type": "string", "optional": true }]
       }
     ],
     "events": [{ "name": "onChanged", "type": "function", "parameters": [] }]

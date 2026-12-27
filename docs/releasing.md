@@ -12,6 +12,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] hover a tab and press delete
 - [ ] switch to list, close a tab with ×, switch back
 - [ ] pin a tab, switch to pinned, then all tabs
+- [ ] pin a tab, turn it into a bookmark, close it, then undo
 - [ ] press / and search for a site, then press enter
 - [ ] zoom in, then press 0 to see the whole graph again
 - [ ] open a second window: it gets its own centre

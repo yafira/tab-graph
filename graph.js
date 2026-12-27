@@ -1030,7 +1030,12 @@ async function bringBack(tabs) {
     return t
   }
   // in zen, back to the workspace it was in
-  const settleIn = (tab, t) => (zen && tab && t && t.space && t.space !== 'essentials' ? zen.moveTo(tab.id, t.space).catch(() => {}) : null)
+  const settleIn = async (tab, t) => {
+    if (!tab || !t) return
+    // the browser doesn't always remember it was pinned, and only pinned tabs can go back in a folder
+    if (t.pinned) await api.tabs.update(tab.id, { pinned: true }).catch(() => {})
+    if (zen && t.space && t.space !== 'essentials') await zen.moveTo(tab.id, t.space, ...(t.folderId ? [t.folderId] : [])).catch(() => {})
+  }
   try {
     for (const s of await api.sessions.getRecentlyClosed()) {
       if (!left.length) break
@@ -1046,10 +1051,12 @@ async function bringBack(tabs) {
   } catch (err) {}
   const open = new Set((await api.windows.getAll()).map((x) => x.id))
   for (const t of left.slice().sort((a, b) => a.index - b.index)) {
-    const made = { url: t.url, active: false, pinned: t.pinned }
+    const made = { url: t.url, active: false }
     if (open.has(t.windowId)) { made.windowId = t.windowId; made.index = t.index }
+    // they come back asleep, so bringing back hundreds doesn't load them all at once
+    const asleep = { ...made, discarded: true, title: t.title || t.url }
     // a place that no longer exists shouldn't stop the tab from opening
-    const tab = await api.tabs.create(made).catch(() => api.tabs.create({ url: t.url, active: false })).catch(() => null)
+    const tab = await api.tabs.create(asleep).catch(() => api.tabs.create(made)).catch(() => api.tabs.create({ url: t.url, active: false })).catch(() => null)
     if (tab) await settleIn(tab, take(t.url))
   }
   // stay on the page you were on
@@ -1085,6 +1092,76 @@ function takeOff(id, urls) {
   save({ shelves }).catch(() => {})
   drawList()
   setShelfCount()
+}
+
+// pinned tabs into bookmarks: looseleaf, then a folder for each workspace, then zen's own folders.
+// essentials are left alone. nothing closes until every bookmark has been checked
+let booking = false
+let booked = null
+const bookable = (t) => t.pinned && t.space !== 'essentials' && reopenable(t)
+const plainUrl = (url) => { try { return new URL(url).href } catch (err) { return url } }
+
+async function makeBookmarks(tabs) {
+  // asks the first time only. it has to come straight from the click
+  const ok = await api.permissions.request({ permissions: ['bookmarks'] }).catch(() => false)
+  if (!ok || !api.bookmarks) return say("bookmarks weren't allowed, so nothing changed")
+  booking = true
+  booked = null
+  drawTagbar()
+  try {
+    // find a folder by name, or make it
+    const folders = new Map()
+    const folder = async (parentId, title) => {
+      const key = parentId + ' ' + title
+      if (!folders.has(key)) {
+        const there = (await api.bookmarks.getChildren(parentId)).find((x) => x.type === 'folder' && x.title === title)
+        folders.set(key, (there || await api.bookmarks.create({ parentId, title })).id)
+      }
+      return folders.get(key)
+    }
+    const urlsIn = async (id) => new Set((await api.bookmarks.getChildren(id)).filter((x) => x.url).map((x) => plainUrl(x.url)))
+    const root = await folder('unfiled_____', 'looseleaf')
+    const have = new Map()
+    const home = new Map()
+    let made = 0
+    for (const t of tabs) {
+      const space = spaces.find((s) => s.id === t.space)
+      let id = await folder(root, space ? space.name : 'pinned')
+      for (const name of t.folders || []) id = await folder(id, name)
+      home.set(t, id)
+      if (!have.has(id)) have.set(id, await urlsIn(id))
+      const url = plainUrl(t.url)
+      if (have.get(id).has(url)) continue
+      const done = await api.bookmarks.create({ parentId: id, title: t.title || t.url, url }).catch(() => null)
+      if (done) { have.get(id).add(url); made += 1 }
+    }
+    // look again at what was really saved, and only offer to close those
+    const saved = new Map()
+    for (const id of new Set(home.values())) saved.set(id, await urlsIn(id))
+    const safe = tabs.filter((t) => saved.get(home.get(t)).has(plainUrl(t.url)))
+    booked = { made, already: safe.length - made, missed: tabs.length - safe.length, tabs: safe.filter((t) => !t.active) }
+  } catch (err) {
+    console.error(err)
+    say("couldn't finish saving bookmarks, so nothing closed")
+  }
+  booking = false
+  drawTagbar()
+}
+
+// what the tidy row says once they're saved
+function bookedBar(box) {
+  const { made, already, missed, tabs } = booked
+  const said = [made && 'saved ' + made + (made === 1 ? ' bookmark' : ' bookmarks'), already > 0 && already + ' already there', missed && missed + " couldn't be saved"].filter(Boolean).join(', ')
+  const done = () => { booked = null; drawTagbar() }
+  box.append(el('span', 'q', said + '.'))
+  if (tabs.length) {
+    const yes = el('button', 'do', 'close the ' + many(tabs.length).replace(' tab', ' pinned tab'))
+    yes.onclick = () => { booked = null; act(() => closeTabs(tabs)) }
+    box.append(yes)
+  }
+  const no = el('button', 'do', tabs.length ? 'keep them' : 'ok')
+  no.onclick = done
+  box.append(no)
 }
 
 // a backup is a small json file with your tags and shelf
@@ -1358,6 +1435,14 @@ function drawTagbar() {
   // with a filter on, offer to put away what it found, or close it after asking
   const shelfName = { [UNTAGGED]: 'untagged', [WEEK]: 'not opened in a week', [MONTH]: 'not opened in a month' }
   const box = el('span', 'act')
+  const pins = scope === 'pinned' && !booked ? inView.filter(bookable) : []
+  if (booking) box.append(el('span', 'q', 'saving bookmarks…'))
+  else if (booked) bookedBar(box)
+  else if (pins.length && !asking) {
+    const b = el('button', 'do', 'turn ' + (pins.length === 1 ? 'this one' : 'these ' + pins.length) + ' into ' + (pins.length === 1 ? 'a bookmark' : 'bookmarks'))
+    b.onclick = () => { closeMenu(); makeBookmarks(pins) }
+    box.append(b)
+  }
   const away = tagFilter && tagFilter !== DUPES ? closable(inView).filter(reopenable) : []
   if (away.length && !asking) {
     const b = el('button', 'do', 'put away ' + (away.length === 1 ? 'this one' : 'these ' + away.length))
@@ -1841,6 +1926,7 @@ $('color').onclick = () => keepLook('color', pastel ? 'ink' : 'pastel')
 // loose, pinned or all tabs. remembered too
 const SCOPES = ['loose', 'pinned', 'all']
 function setScope(next) {
+  booked = null
   scope = next
   for (const x of SCOPES) $('scope-' + x).setAttribute('aria-pressed', scope === x)
   try { localStorage.setItem('tab-graph-scope', scope) } catch (err) {}
@@ -1850,6 +1936,7 @@ function setScope(next) {
 }
 // this workspace or all of them. only shows in the zen build, when there's more than one
 function setSpaceScope(next) {
+  booked = null
   spaceScope = next
   for (const x of ['here', 'all']) $('space-' + x).setAttribute('aria-pressed', spaceScope === x)
   try { localStorage.setItem('tab-graph-spaces', spaceScope) } catch (err) {}

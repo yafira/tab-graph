@@ -9,6 +9,9 @@
     "storage",
     "alarms"
   ],
+  "optional_permissions": [
+    "bookmarks"
+  ],
   "incognito": "not_allowed",
   "icons": {
     "16": "icons/icon-16.png",
