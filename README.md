@@ -140,4 +140,4 @@ it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen clo
 
 ## license
 
-[mit](LICENSE). departure mono has its own, the sil open font license.
+[mit](LICENSE)
