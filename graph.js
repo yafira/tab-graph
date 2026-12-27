@@ -1576,7 +1576,8 @@ function rowFor(t, where) {
   return row
 }
 
-function groupHead(name, count, hue, fav) {
+// a heading for a section. place is the workspace or window it's in, if that needs saying
+function groupHead(name, count, hue, fav, place) {
   const head = el('div', 'ghead')
   if (hue) {
     const sw = el('span', 'swatch')
@@ -1592,7 +1593,9 @@ function groupHead(name, count, hue, fav) {
   } else if (fav !== undefined) {
     head.append(el('span', 'noicon'))
   }
-  head.append(el('span', 'name', name), el('span', 'n', count))
+  const title = el('span', 'name', name)
+  if (place) title.append(el('span', 'place', ' · ' + place))
+  head.append(title, el('span', 'n', count))
   return head
 }
 
@@ -1645,7 +1648,7 @@ function grouped() {
     if (!tabs.length) continue
     const group = el('div', 'group')
     const fav = groupBy === 'site' ? g.tabs.find((t) => t.favIconUrl && !t.favIconUrl.startsWith('chrome:')) : null
-    const head = groupHead(g.host + (g.place ? ' · ' + g.place : ''), g.tabs.length > 1 ? g.tabs.length + ' tabs' : '', pastel && tint(g.host), groupBy === 'site' ? (fav ? fav.favIconUrl : '') : undefined)
+    const head = groupHead(g.host, g.tabs.length > 1 ? g.tabs.length + ' tabs' : '', pastel && tint(g.host), groupBy === 'site' ? (fav ? fav.favIconUrl : '') : undefined, g.place)
     if (g.tabs.length > 1) {
       // with a search on, only the rows showing
       const all = el('button', '', tabs.length < g.tabs.length ? 'close these ' + tabs.length : 'close all')
@@ -1720,7 +1723,7 @@ function shelfView() {
     const items = shelf.items.filter((x) => !query || (x.title + ' ' + x.url).toLowerCase().includes(query))
     if (!items.length) continue
     const group = el('div', 'group')
-    const head = groupHead(shelf.name + (from ? ' · ' + from : ''), shelf.items.length + (shelf.items.length === 1 ? ' tab · ' : ' tabs · ') + day(shelf.at || 0), pastel && tint(shelf.name))
+    const head = groupHead(shelf.name, shelf.items.length + (shelf.items.length === 1 ? ' tab · ' : ' tabs · ') + day(shelf.at || 0), pastel && tint(shelf.name), undefined, from)
     if (letting === shelf.id) {
       const yes = el('button', '', 'yes, let go')
       yes.onclick = () => { letting = null; takeOff(shelf.id, shelf.items.map((x) => x.url)) }
