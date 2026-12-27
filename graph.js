@@ -1288,9 +1288,13 @@ function openMenu(node, px, py) {
       item('go to tab', () => goTo(t)),
       item('reload', () => api.tabs.reload(t.id)),
       item('duplicate', () => api.tabs.duplicate(t.id)),
-      item(t.pinned ? 'unpin' : 'pin', () => api.tabs.update(t.id, { pinned: !t.pinned })),
+      item(t.pinned ? 'unpin' : 'pin', async () => {
+        await api.tabs.update(t.id, { pinned: !t.pinned })
+        if (movable(t)) await zen.moveTo(t.id, t.space)
+      }),
       item(muted ? 'unmute' : 'mute', () => api.tabs.update(t.id, { muted: !muted })),
       item('move to a new window', () => api.windows.create({ tabId: t.id })),
+      ...(movable(t) && spaces.length > 1 ? [keep('move to a workspace…', () => spacePicker([t]))] : []),
       item('copy link', () => navigator.clipboard.writeText(t.url || ''))
     )
     if (!t.active && !t.discarded) parts.push(item('put to sleep', () => api.tabs.discard(t.id)))
@@ -1320,6 +1324,7 @@ function openMenu(node, px, py) {
         const win = await api.windows.create({ tabId: ids[0] })
         if (ids.length > 1) await api.tabs.move(ids.slice(1), { windowId: win.id, index: -1 })
       }),
+      ...(tabs.some(movable) && spaces.length > 1 ? [keep('move all to a workspace…', () => spacePicker(tabs))] : []),
       rule(),
       // pinned tabs are never put away
       ...(tabs.some((t) => !t.pinned && reopenable(t)) ? [item('put all away', () => putAway(tabs, node.label))] : []),
@@ -1658,8 +1663,169 @@ function rowFor(t, where) {
     openMenu(index['t' + t.id], e.clientX - box.left, e.clientY - box.top)
   }
   row.append(go, x)
+  row.tab = t
   return row
 }
+
+// moving tabs by hand, in the list by workspace. it moves the real tab, so zen's own sidebar changes too
+const movable = (t) => zen && t.space && t.space !== 'essentials'
+
+async function moveTabs(tabs, spot, text) {
+  const was = []
+  for (const t of tabs) {
+    const old = await zen.place(t.id, spot).catch(() => null)
+    if (old) was.push([t.id, old])
+  }
+  if (!was.length) return say("couldn't move that")
+  // last one first, so each lands back beside the one it was next to
+  say(text(was.length), () => act(async () => {
+    for (const [id, old] of was.reverse()) await zen.place(id, old).catch(() => {})
+  }))
+}
+
+// pick a workspace from the menu, for one tab or a whole site
+function spacePicker(tabs) {
+  tabs = tabs.filter(movable)
+  const parts = [head('move ' + many(tabs.length) + ' to')]
+  for (const s of spaces) {
+    const going = tabs.filter((t) => t.space !== s.id)
+    if (going.length) parts.push(item(s.name, () => moveTabs(going, { space: s.id }, (n) => 'moved ' + many(n) + ' to ' + s.name)))
+  }
+  menu.replaceChildren(...parts)
+  placeMenu()
+  menu.querySelector('button').focus({ preventScroll: true })
+}
+
+// drop a tab beside another one. it joins that tab's folder, and is pinned or not to match
+function dropBeside(t, other, after) {
+  const s = spaces.find((x) => x.id === other.space)
+  const bits = []
+  if (other.space !== t.space && s) bits.push('to ' + s.name)
+  if (other.folderId !== t.folderId) bits.push(other.folders ? 'into ' + other.folders.at(-1) : 'out of ' + t.folders.at(-1))
+  if (other.pinned !== t.pinned) bits.push(other.pinned ? 'and pinned it' : 'and unpinned it')
+  return moveTabs([t], { near: other.id, after }, () => ['moved ' + clip(t.title || 'untitled', 40), ...bits].join(' '))
+}
+
+const line = $('dropline')
+const ghost = $('ghost')
+let carry = null
+
+list.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest('.row')
+  if (e.button || e.pointerType === 'touch' || !row || !row.tab || !bySpace() || !movable(row.tab) || e.target.closest('.x')) return
+  carry = { t: row.tab, row, id: e.pointerId, x: e.clientX, y: e.clientY, on: false, spot: null }
+})
+
+// where a drop would land: beside the row under the pointer, or at the top of a section
+function spotAt(x, y) {
+  const under = document.elementFromPoint(x, y)
+  const group = under && under.closest('.group')
+  if (!group || !list.contains(group)) return null
+  let row = under.closest('.row')
+  let after = false
+  if (row) {
+    const box = row.getBoundingClientRect()
+    after = y > box.top + box.height / 2
+  } else {
+    const sub = under.closest('.sub')
+    row = sub ? sub.nextElementSibling : group.querySelector('.row')
+  }
+  if (!row) return group.dataset.space ? { space: group.dataset.space, mark: group.lastElementChild, after: true } : null
+  if (!row.tab || !movable(row.tab)) return null
+  return { row, other: row.tab, mark: row, after }
+}
+
+function showSpot() {
+  const spot = carry.spot = spotAt(carry.x, carry.y)
+  const same = !spot || spot.row === carry.row
+  line.hidden = same
+  if (same) return
+  const box = spot.mark.getBoundingClientRect()
+  line.style.left = box.left + 'px'
+  line.style.width = box.width + 'px'
+  line.style.top = (spot.after ? box.bottom : box.top) - 1 + 'px'
+}
+
+// near the top or bottom edge the list scrolls along
+function creep() {
+  if (!carry || !carry.on) return
+  const box = list.getBoundingClientRect()
+  const up = box.top + 48 - carry.y, down = carry.y - (box.bottom - 48)
+  const by = up > 0 ? -Math.min(up, 48) : down > 0 ? Math.min(down, 48) : 0
+  if (by) {
+    list.scrollTop += by / 3
+    showSpot()
+  }
+  requestAnimationFrame(creep)
+}
+
+addEventListener('pointermove', (e) => {
+  if (!carry || e.pointerId !== carry.id) return
+  carry.x = e.clientX
+  const from = carry.y
+  carry.y = e.clientY
+  if (!carry.on) {
+    carry.far = (carry.far || 0) + Math.abs(e.movementX) + Math.abs(e.clientY - from)
+    if (carry.far < 6) return
+    carry.on = true
+    closeMenu()
+    list.setPointerCapture(e.pointerId)
+    document.body.classList.add('carrying')
+    carry.row.classList.add('carried')
+    ghost.textContent = carry.t.title || 'untitled'
+    ghost.hidden = false
+    requestAnimationFrame(creep)
+  }
+  ghost.style.transform = `translate(${carry.x + 14}px, ${carry.y + 12}px)`
+  showSpot()
+})
+list.addEventListener('scroll', () => { if (carry && carry.on) showSpot() })
+
+function letGo(drop) {
+  if (!carry) return
+  const { t, on, spot, row, id } = carry
+  carry = null
+  if (!on) return
+  row.classList.remove('carried')
+  document.body.classList.remove('carrying')
+  line.hidden = ghost.hidden = true
+  if (list.hasPointerCapture(id)) list.releasePointerCapture(id)
+  // letting go counts as a click, which would open the tab
+  const eat = (e) => { e.stopPropagation(); e.preventDefault() }
+  addEventListener('click', eat, { capture: true, once: true })
+  setTimeout(() => removeEventListener('click', eat, { capture: true }), 0)
+  // anything that changed while you were holding it
+  drawList()
+  if (!drop || !spot || spot.other && spot.other.id === t.id) return
+  act(() => {
+    if (spot.other) return dropBeside(t, spot.other, spot.after)
+    const s = spaces.find((x) => x.id === spot.space)
+    return moveTabs([t], { space: s.id }, () => 'moved ' + clip(t.title || 'untitled', 40) + ' to ' + s.name)
+  })
+}
+addEventListener('pointerup', (e) => { if (carry && e.pointerId === carry.id) letGo(true) })
+addEventListener('pointercancel', () => letGo(false))
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !carry || !carry.on) return
+  e.preventDefault()
+  e.stopPropagation()
+  letGo(false)
+}, true)
+
+// alt and an arrow moves the tab you're on up or down one
+list.addEventListener('keydown', (e) => {
+  const row = e.target.closest('.row')
+  if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !row || !row.tab || !bySpace() || !movable(row.tab)) return
+  e.preventDefault()
+  const rows = [...list.querySelectorAll('.row')].filter((r) => movable(r.tab))
+  const up = e.key === 'ArrowUp'
+  const next = rows[rows.indexOf(row) + (up ? -1 : 1)]
+  if (!next) return
+  const a = row.tab, b = next.tab
+  // stepping into another folder or workspace lands at its near edge first
+  const together = a.space === b.space && a.folderId === b.folderId && a.pinned === b.pinned
+  act(() => dropBeside(a, b, up !== together))
+})
 
 // a heading for a section. place is the workspace or window it's in, if that needs saying
 function groupHead(name, count, hue, fav, place) {
@@ -1686,7 +1852,8 @@ function groupHead(name, count, hue, fav, place) {
 
 // the rows views share the list box: grouped like the graph, by time, or the shelf
 function drawList() {
-  if (view === 'graph') return
+  // not while you're holding a tab
+  if (view === 'graph' || (carry && carry.on)) return
   const inner = view === 'time' ? timeline() : view === 'shelf' ? shelfView() : grouped()
   const top = list.scrollTop
   keepPlace(list, () => list.replaceChildren(inner), (all, i) => all[Math.min(i, all.length - 1)])
@@ -1703,7 +1870,7 @@ function showGroup() {
   $('group-site').setAttribute('aria-pressed', groupBy !== 'tag' && !bySpace())
 }
 
-// one section for each workspace, in the order zen has them. inside, websites stay together, biggest first
+// one section for each workspace, both in the order zen has them, so you can arrange tabs by hand
 function workspaces() {
   const inner = el('div', 'inner')
   const tabs = inView.filter((t) => !query || haystack(t).includes(query))
@@ -1711,13 +1878,26 @@ function workspaces() {
   const known = new Set(places.map((p) => p.id))
   for (const p of places) {
     const mine = tabs.filter((t) => (known.has(t.space) ? t.space : null) === p.id)
-    if (!mine.length) continue
-    const size = {}
-    for (const t of mine) size[site(t.url)] = (size[site(t.url)] || 0) + 1
-    mine.sort((a, b) => size[site(b.url)] - size[site(a.url)] || site(a.url).localeCompare(site(b.url)))
+    // an empty workspace still shows, as somewhere to put things
+    const free = !mine.length && !query && !tagFilter && tabs.length && spaceScope !== 'here' && spaces.includes(p)
+    if (!mine.length && !free) continue
     const group = el('div', 'group')
+    if (movable({ space: p.id })) {
+      group.dataset.space = p.id
+      group.classList.add('hand')
+    }
     group.append(groupHead(p.name, many(mine.length), pastel && tint(p.name)))
-    for (const t of mine) group.append(rowFor(t, site(t.url)))
+    if (free) group.append(el('p', 'free', 'drag a tab here'))
+    // folders, and pinned from unpinned, when there's more than one kind
+    const kind = (t) => (t.folders ? t.folders.join(' / ') : t.pinned ? 'pinned' : 'unpinned')
+    const kinds = p.id !== 'essentials' && new Set(mine.map((t) => (t.folderId || '') + kind(t))).size > 1
+    let last = null
+    for (const t of mine) {
+      const now = (t.folderId || '') + kind(t)
+      if (kinds && now !== last) group.append(el('div', 'sub', kind(t)))
+      last = now
+      group.append(rowFor(t, site(t.url)))
+    }
     inner.append(group)
   }
   if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : nothing() + '.'))
@@ -2063,7 +2243,7 @@ async function start() {
       later()
     })
   }
-  for (const name of ['onCreated', 'onRemoved', 'onUpdated', 'onActivated', 'onAttached', 'onDetached', 'onReplaced']) {
+  for (const name of ['onCreated', 'onRemoved', 'onUpdated', 'onActivated', 'onMoved', 'onAttached', 'onDetached', 'onReplaced']) {
     if (api.tabs[name]) api.tabs[name].addListener(later)
   }
   if (zen) zen.onChanged.addListener(later)

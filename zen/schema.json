@@ -16,6 +16,27 @@
         "type": "function",
         "async": true,
         "parameters": [{ "name": "tabId", "type": "integer" }, { "name": "spaceId", "type": "string" }, { "name": "folderId", "type": "string", "optional": true }]
+      },
+      {
+        "name": "place",
+        "type": "function",
+        "async": true,
+        "parameters": [
+          { "name": "tabId", "type": "integer" },
+          {
+            "name": "spot",
+            "type": "object",
+            "properties": {
+              "near": { "type": "integer", "optional": true },
+              "after": { "type": "boolean", "optional": true },
+              "space": { "type": "string", "optional": true },
+              "pinned": { "type": "boolean", "optional": true },
+              "folderId": { "type": "string", "optional": true },
+              "nextId": { "type": "string", "optional": true },
+              "prevId": { "type": "string", "optional": true }
+            }
+          }
+        ]
       }
     ],
     "events": [{ "name": "onChanged", "type": "function", "parameters": [] }]

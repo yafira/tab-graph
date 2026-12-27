@@ -106,7 +106,9 @@ a temporary add-on goes away when the browser restarts. your tags and shelf usua
 
 ## zen workspaces
 
-zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. **this workspace** and **all workspaces** switch what's shown, and clicking a tab takes you to its workspace. in the list, **by workspace** gives each one its own section. undo puts tabs back in the workspace they came from, and so does the shelf. tabs in a locked workspace stay out of it until you unlock it.
+zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. **this workspace** and **all workspaces** switch what's shown, and clicking a tab takes you to its workspace. in the list, **by workspace** gives each one its own section, in the same order as zen's sidebar. undo puts tabs back in the workspace they came from, and so does the shelf. tabs in a locked workspace stay out of it until you unlock it.
+
+in **by workspace** you can also arrange tabs by hand. drag one up or down, into a folder, or into another workspace, or press **option** (alt) and an arrow key. it moves the real tab, so zen's sidebar changes too. dropping a tab beside a pinned one pins it, and beside an unpinned one unpins it. to move a whole website at once, right-click it and pick **move all to a workspace…**. essentials and split tabs stay where they are.
 
 1. run `npm install` once, then `npm run build:zen`
 2. in `about:config`, set `extensions.experiments.enabled` to `true`. it lets add-ons that aren't in the store use zen's insides, so only load ones you trust
@@ -124,6 +126,7 @@ it uses zen's own workspace code, which can change with any update. it was teste
 ## what it can't do yet
 
 - zen workspaces: only the zen build can see them. the regular one shows the workspace you're in
+- dragging tabs around only works in the zen build, in the list by workspace
 - the shelf only knows the workspace of tabs you put away from the zen build. anything else opens in the one you're in
 - private windows: it's switched off there, so nothing from them gets saved to your tags or shelf
 - chrome: it's firefox-only for now

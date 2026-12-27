@@ -17,6 +17,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] zoom in, then press 0 to see the whole graph again
 - [ ] open a second window: it gets its own centre
 - [ ] in the zen build, click a tab in another workspace, then close one there and undo
+- [ ] in the zen build, list by workspace: drag a tab to another spot, then to another workspace, and undo both
 - [ ] tag a tab, filter by that tag, then restart zen and check the tag is still there
 - [ ] open the same page twice, pick duplicates, close the extra copy
 - [ ] pick not opened in a week, press close, then press no

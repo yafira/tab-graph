@@ -108,10 +108,66 @@ this.zenSpaces = class extends ExtensionAPI {
           const win = windowTracker.getWindow(extension.tabManager.convert(el).windowId, context)
           const zen = zenOf(win)
           if (!zen || !zen.getWorkspaceFromId(spaceId) || el.hasAttribute('zen-essential')) return false
-          if (spaceIdOf(el) !== spaceId) zen.moveTabToWorkspace(el, spaceId)
+          // even if its label already says so: pinning puts a tab in whichever workspace is open.
+          // zen skips it if it's already in place
+          zen.moveTabToWorkspace(el, spaceId)
           const folder = folderId && win.document.getElementById(folderId)
           if (folder && folder.isZenFolder && el.pinned && !folder.contains(el)) folder.addTabs([el])
           return spaceIdOf(el) === spaceId
+        },
+
+        // move a tab by hand. spot says where: next to another tab (near and after), which puts it in
+        // the same folder and pins or unpins it to match, or just a workspace. undo passes back what
+        // this returned last time. returns where the tab was, or null if it didn't move
+        async place(tabId, spot) {
+          const el = tabTracker.getTab(tabId)
+          const win = windowTracker.getWindow(extension.tabManager.convert(el).windowId, context)
+          const zen = zenOf(win)
+          const fixed = (t) => t.hasAttribute('zen-essential') || t.hasAttribute('zen-glance-tab') || (t.group && t.group.hasAttribute('split-view-group'))
+          if (!zen || fixed(el) || el.closing) return null
+          let next = null, prev = null, folder = null
+          let { space, pinned } = spot
+          if (spot.near != null) {
+            // the other tab might be the copy in another window, so find it in this one
+            const other = tabTracker.getTab(spot.near)
+            const beside = other.ownerDocument === win.document ? other : other.id && win.document.getElementById(other.id)
+            if (!beside || beside === el || fixed(beside)) return null
+            if (spot.after) prev = beside
+            else next = beside
+            space = spaceIdOf(beside)
+            pinned = beside.pinned
+          } else {
+            const find = (id) => id && win.document.getElementById(id)
+            next = find(spot.nextId)
+            prev = find(spot.prevId)
+            folder = find(spot.folderId)
+          }
+          if (pinned == null) pinned = el.pinned
+          if (!zen.getWorkspaceFromId(space) || isLocked(zen, space)) return null
+
+          const inFolder = el.parentElement.closest('zen-folder')
+          const was = { space: spaceIdOf(el), pinned: el.pinned }
+          if (inFolder) was.folderId = inFolder.id
+          if (el.nextElementSibling && el.nextElementSibling.id) was.nextId = el.nextElementSibling.id
+          if (el.previousElementSibling && el.previousElementSibling.id) was.prevId = el.previousElementSibling.id
+
+          const { gBrowser } = win
+          if (pinned !== el.pinned) pinned ? gBrowser.pinTab(el) : gBrowser.unpinTab(el)
+          zen.moveTabToWorkspace(el, space)
+          // only next to something that's still where we expect it
+          const strip = zen.workspaceElement(space)
+          const box = strip && (pinned ? strip.pinnedTabsContainer : strip.tabsContainer)
+          const good = (x) => x && x !== el && x.isConnected && box && box.contains(x)
+          const move = (fn) => gBrowser.zenHandleTabMove(el, () => {
+            el.setAttribute('zen-workspace-id', space)
+            fn()
+          })
+          if (good(next)) move(() => next.before(el))
+          else if (good(prev)) move(() => prev.after(el))
+          else if (good(folder) && folder.isZenFolder) folder.addTabs([el])
+          // the tab on screen takes its window along, like it does when zen moves it
+          if (el.selected && zen.activeWorkspace !== space) await zen.changeWorkspace(zen.getWorkspaceFromId(space))
+          return spaceIdOf(el) === space ? was : null
         },
 
         // workspaces switched, renamed, added, removed, locked or unlocked

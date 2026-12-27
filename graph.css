@@ -293,6 +293,29 @@ canvas.grabbing { cursor: grabbing; }
 }
 .row:hover .x, .row .x:focus-visible { opacity: 1; }
 .row .x:hover { color: var(--ink); }
+/* by workspace, tabs can be dragged. six dots show up where the arrow goes */
+.sub { padding: 14px 8px 5px 32px; color: var(--pop); font-family: var(--pixel); font-size: 11px; }
+.free { margin: 0; padding: 12px 8px 12px 32px; color: var(--muted); font-family: var(--pixel); font-size: 11px; }
+.hand .row .go { cursor: grab; touch-action: pan-y; }
+.hand .row:hover .mark { height: 11px; align-self: center; font-size: 0; background: radial-gradient(circle at 1.5px 1.5px, var(--pop) 1.1px, transparent 1.4px) 0 0 / 5px 4px repeat-y, radial-gradient(circle at 1.5px 1.5px, var(--pop) 1.1px, transparent 1.4px) 5px 0 / 5px 4px repeat-y; }
+.row.carried { opacity: 0.35; }
+.carrying, .carrying * { cursor: grabbing !important; user-select: none; }
+.dropline { position: fixed; z-index: 5; height: 3px; border-radius: 2px; background: var(--pop); pointer-events: none; }
+.ghost {
+  position: fixed;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  max-width: 280px;
+  padding: 5px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--surface);
+  border: 1px solid var(--pop);
+  border-radius: 3px;
+  pointer-events: none;
+}
 .list .backup { display: flex; justify-content: flex-end; gap: 16px; padding: 0 8px; font-family: var(--pixel); font-size: 11px; }
 .list .backup button { padding: 0; background: none; border: 0; color: var(--muted); cursor: pointer; }
 .list .backup button:hover { color: var(--ink); text-decoration: underline; }
