@@ -75,7 +75,7 @@ function icon(url) {
 
 function readColors() {
   const css = getComputedStyle(document.documentElement)
-  for (const key of ['bg', 'surface', 'faint', 'ink', 'muted', 'line']) colors[key] = css.getPropertyValue('--' + key).trim()
+  for (const key of ['bg', 'surface', 'faint', 'ink', 'muted', 'line', 'pop']) colors[key] = css.getPropertyValue('--' + key).trim()
   family = css.getPropertyValue('--pixel').trim() || 'monospace'
 }
 
@@ -568,8 +568,8 @@ function draw() {
     // tabs left alone for a long time fade, unless that's what you're looking at
     let fade = 1
     if (n.kind === 'tab' && !hot && !found && tagFilter !== WEEK && tagFilter !== MONTH) {
-      if (untouched(n.tab, 30)) fade = 0.35
-      else if (untouched(n.tab, 7)) fade = 0.6
+      if (untouched(n.tab, 30)) fade = 0.5
+      else if (untouched(n.tab, 7)) fade = 0.7
     }
     ctx.globalAlpha = faded ? 0.25 : fade
 
@@ -579,7 +579,7 @@ function draw() {
     if (n.kind === 'win') {
       // the middle: a small ink square
       const s = n.r * 1.3
-      ctx.fillStyle = colors.ink
+      ctx.fillStyle = colors.pop
       ctx.fillRect(n.x - s / 2, n.y - s / 2, s, s)
     } else if (n.kind === 'site') {
       // a website hub: a round badge with its favicon in it, grey unless pastel is on
@@ -624,7 +624,7 @@ function draw() {
       const tl = tagsOf(n.tab)
       if (tl.length) {
         const s = 3.2 * Math.max(thin, 1)
-        ctx.fillStyle = pastel ? tint(tl[0]) : colors.ink
+        ctx.fillStyle = pastel ? tint(tl[0]) : colors.pop
         ctx.fillRect(n.x + n.r * 0.7, n.y - n.r * 0.7 - s, s, s)
       }
     }
@@ -633,7 +633,7 @@ function draw() {
     if ((hot && keyed) || n === next) {
       const s = n.r + 3 / k
       ctx.lineWidth = 1 * thin
-      ctx.strokeStyle = colors.ink
+      ctx.strokeStyle = colors.pop
       ctx.strokeRect(n.x - s, n.y - s, s * 2, s * 2)
     }
 
@@ -642,7 +642,7 @@ function draw() {
       ctx.beginPath()
       ctx.arc(n.x, n.y, n.r + 3, 0, 7)
       ctx.lineWidth = 1 * thin
-      ctx.strokeStyle = colors.ink
+      ctx.strokeStyle = colors.pop
       ctx.stroke()
     }
 
