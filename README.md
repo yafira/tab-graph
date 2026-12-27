@@ -1,8 +1,15 @@
 # tab graph
 
-a zen / firefox extension that shows your open tabs as a graph, or as a list, and lets you manage them from there.
+see your open tabs as a map, then tidy them from there. a firefox and zen extension.
 
-![tab graph: tabs grouped around the websites they're on](docs/graph.png)
+![32 tabs drawn as a graph, gathered around the websites they're on](docs/graph.png)
+
+- **see**: tabs gather around their websites, with lines from each tab to the one it was opened from
+- **find**: search, tags, and views for loose tabs, pinned tabs and when you last opened things
+- **tidy**: close duplicates and forgotten tabs, or put them away on a shelf for later. there's undo
+- **private**: nothing leaves your browser
+
+[install it](#install) · [zen workspaces](#zen-workspaces) · [controls](#controls)
 
 ## what it shows
 
@@ -19,8 +26,7 @@ switch **by site** to **by tag** to gather tabs around your tags instead of webs
 
 by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **pinned** for just your pinned tabs, essentials and zen folders, or **all tabs** to see everything.
 
-![the list view](docs/list.png)
-
+![the same tabs as a list, grouped by website](docs/list.png)
 
 it's drawn like e-ink, in **light** or **dark**. it follows your computer until you pick one at the top right. turn on **pastel** to give each website its own soft colour.
 
@@ -90,65 +96,24 @@ it isn't on addons.mozilla.org yet. to try it with your own tabs:
 3. click "load temporary add-on" and pick `manifest.json` from this folder
 4. press **option+shift+g** (alt+shift+g on windows and linux) to open it. there's also a toolbar button, though zen sometimes hides it. you can change the shortcut in `about:addons`, under the gear menu, "manage extension shortcuts"
 
-a temporary add-on goes away when the browser restarts. after changing the code, click "reload" next to it on the same page.
+a temporary add-on goes away when the browser restarts. your tags and shelf usually stay, but save a backup first to be safe.
 
 ## zen workspaces
 
 zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. **this workspace** and **all workspaces** switch what's shown, and clicking a tab takes you to its workspace. undo puts tabs back in the workspace they came from. tabs in a locked workspace stay out of it until you unlock it.
 
-1. run `npm run build:zen`
+1. run `npm install` once, then `npm run build:zen`
 2. in `about:config`, set `extensions.experiments.enabled` to `true`. it lets add-ons that aren't in the store use zen's insides, so only load ones you trust
 3. go to `about:debugging#/runtime/this-firefox`, click "load temporary add-on" and pick `manifest.json` from `build/zen`
 4. remove the regular tab graph there if it's loaded, so you don't have two
+
+if you only see **1 window** in the header, that's the regular build. the zen one says **workspaces**, and the switch shows up once you have two or more.
 
 it's a separate add-on with its own tags and shelf. to bring yours over, save a backup in the regular one and load it here.
 
 to try it in a fresh, empty zen instead, run `npm run start:zen`.
 
 it uses zen's own workspace code, which can change with any update. it was tested on zen 1.28b. addons.mozilla.org doesn't take add-ons like this, so only the regular build goes there.
-
-## testing
-
-with the extension loaded, run through these with a handful of real tabs open:
-
-- [ ] the graph shows every tab, and websites with 2 or more tabs get a hub
-- [ ] open a link in a new tab: a dashed line joins it to the tab it came from
-- [ ] click a tab: the browser switches to it
-- [ ] right-click a tab and try each item, ending with close
-- [ ] right-click a hub and close all its tabs, then right-click empty space and reopen one
-- [ ] hover a tab and press delete
-- [ ] switch to list, close a tab with ×, switch back
-- [ ] pin a tab, switch to pinned, then all tabs
-- [ ] press / and search for a site, then press enter
-- [ ] zoom in, then press 0 to see the whole graph again
-- [ ] open a second window: it gets its own centre
-- [ ] in the zen build, click a tab in another workspace, then close one there and undo
-- [ ] tag a tab, filter by that tag, then restart zen and check the tag is still there
-- [ ] open the same page twice, pick duplicates, close the extra copy
-- [ ] pick not opened in a week, press close, then press no
-- [ ] try light, dark and pastel
-- [ ] switch to by tag, then back to by site
-- [ ] point at a tab that was opened from another and check the trail lights up, then copy it and paste it somewhere
-- [ ] close a whole website, then press undo
-- [ ] put a tab away, open the shelf, open it again
-- [ ] put a website away, then let it go from the shelf
-- [ ] save a backup, let a shelf go, then load the backup
-- [ ] open the timeline and check today and older tabs land in the right place
-- [ ] press the arrow keys on the graph, then enter
-- [ ] turn on sleep tabs after a week (it checks once an hour)
-- [ ] open it in the sidebar
-
-if something breaks, click "inspect" next to tab graph on the `about:debugging` page and look at the console for errors.
-
-for a fresh, empty browser that reloads the extension every time you save, run `npm install` once and then `npm start`. it opens zen from `/Applications/Zen.app`; if yours lives somewhere else, run `ZEN=/path/to/zen npm start`.
-
-## publishing
-
-1. `npm run lint` should show no errors
-2. `npm run build` makes `web-ext-artifacts/tab_graph-0.1.0.zip`
-3. upload that zip at https://addons.mozilla.org/developers/ and fill in the listing from [`docs/store-listing.md`](docs/store-listing.md)
-
-to keep it for yourself without a public listing, choose "on your own" when uploading. mozilla signs it and gives you an `.xpi` that installs for good.
 
 ## what it can't do yet
 
@@ -167,6 +132,7 @@ it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen clo
 - `icons/` the toolbar and store icons, made from `icon.svg`
 - `zen/` what the zen build adds: `spaces.js` reads workspaces, `schema.json` describes it, `build.mjs` puts it together in `build/zen`
 - `package.json` scripts for running, checking and packaging it with web-ext
+- `docs/releasing.md` how to test it and publish it
 - `docs/store-listing.md` the text for addons.mozilla.org
 - `background.js` the toolbar button, and sleeping old tabs
 - `graph.html`, `graph.css`, `graph.js` the page, with the graph, list, timeline and shelf. the sidebar uses it too
