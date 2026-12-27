@@ -375,6 +375,10 @@ function build(tabs) {
   $('empty').hidden = tabs.length > 0 || view !== 'graph'
 }
 
+// more nodes than this and only neighbours push each other, within about this far
+const BIG = 400
+const NEAR = 90
+
 // how much wider than tall the graph should settle, to suit the window it's in
 function stretch() {
   return w && h ? Math.sqrt(Math.min(2, Math.max(0.6, w / h))) : 1
@@ -382,21 +386,36 @@ function stretch() {
 
 function tick() {
   const wide = stretch()
-  for (let i = 0; i < nodes.length; i++) {
-    const a = nodes[i]
-    for (let j = i + 1; j < nodes.length; j++) {
-      const b = nodes[j]
-      let dx = b.x - a.x, dy = b.y - a.y
-      let d2 = dx * dx + dy * dy
-      if (d2 < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 0.5 }
-      const d = Math.sqrt(d2)
-      // never let two nodes shove each other harder than this, or a few hundred tabs blow the layout apart
-      let f = (a.charge * b.charge) / Math.max(d2, 400)
-      const gap = a.r + b.r + 7
-      if (d < gap) f += (gap - d) * 0.2
-      const fx = (dx / d) * f, fy = (dy / d) * f
-      a.vx -= fx; a.vy -= fy
-      b.vx += fx; b.vy += fy
+  const push = (a, b) => {
+    let dx = b.x - a.x, dy = b.y - a.y
+    let d2 = dx * dx + dy * dy
+    if (d2 < 0.01) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d2 = 0.5 }
+    const d = Math.sqrt(d2)
+    // never let two nodes shove each other harder than this, or a few hundred tabs blow the layout apart
+    let f = (a.charge * b.charge) / Math.max(d2, 400)
+    const gap = a.r + b.r + 7
+    if (d < gap) f += (gap - d) * 0.2
+    const fx = (dx / d) * f, fy = (dy / d) * f
+    a.vx -= fx; a.vy -= fy
+    b.vx += fx; b.vy += fy
+  }
+  if (nodes.length <= BIG) {
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) push(nodes[i], nodes[j])
+  } else {
+    // with a lot of tabs, only the ones nearby push each other. the rest are too far to matter
+    const cells = new Map()
+    for (const n of nodes) {
+      const key = Math.floor(n.x / NEAR) * 100003 + Math.floor(n.y / NEAR)
+      const cell = cells.get(key)
+      if (cell) cell.push(n)
+      else cells.set(key, [n])
+    }
+    for (const [key, cell] of cells) {
+      for (let i = 0; i < cell.length; i++) for (let j = i + 1; j < cell.length; j++) push(cell[i], cell[j])
+      for (const step of [1, 100002, 100003, 100004]) {
+        const next = cells.get(key + step)
+        if (next) for (const a of cell) for (const b of next) push(a, b)
+      }
     }
   }
   for (const l of links) {
@@ -431,7 +450,7 @@ const MAX_STEP = 30
 // run the layout to rest in one go, then frame it. used on open and after switching tabs
 function settle() {
   touched = false
-  const rounds = nodes.length > 300 ? 250 : 400
+  const rounds = nodes.length > 1000 ? 160 : nodes.length > 300 ? 250 : 400
   for (let i = 0; i < rounds; i++) tick()
   // an empty graph has nothing to frame yet, so the first tab to show up gets framed instead
   if (w && nodes.length) { fit(); fitted = true } else { fitted = false }
