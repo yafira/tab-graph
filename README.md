@@ -79,7 +79,7 @@ right-click empty space and choose **open in the sidebar** to keep looseleaf nex
 - right-click a tab: reload, duplicate, pin, mute, move to a new window, copy link, put to sleep, tag, put away, close. tabs in a trail add copy, tag and put away for the whole trail
 - right-click a website hub (or a group in the list): reload, sleep, tag, move, put away or close all its tabs at once
 - right-click empty space: new tab, reopen the last closed tab, sleep tabs after a week, save or load a backup, open in the sidebar
-- arrow keys: walk from tab to tab on the graph. enter goes to it
+- arrow keys: walk from tab to tab on the graph, or up and down a menu. enter picks it
 - delete or backspace: close the tab under the pointer
 - shift-click: close a tab
 - `t` over a tab or website: edit its tags

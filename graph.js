@@ -866,6 +866,43 @@ function closeMenu() {
   menu.hidden = true
 }
 
+// where the keyboard was before the menu opened, so escape can go back there
+let menuFrom = null
+function leaveMenu() {
+  closeMenu()
+  if (menuFrom && menuFrom.isConnected) menuFrom.focus({ preventScroll: true })
+}
+
+// up and down move through the menu, home and end jump
+menu.addEventListener('keydown', (e) => {
+  const all = [...menu.querySelectorAll('button, input')]
+  const at = all.indexOf(document.activeElement)
+  const typing = e.target.tagName === 'INPUT'
+  let to = null
+  if (e.key === 'ArrowDown') to = all[(at + 1) % all.length]
+  else if (e.key === 'ArrowUp') to = all[(at - 1 + all.length) % all.length]
+  else if (e.key === 'Home' && !typing) to = all[0]
+  else if (e.key === 'End' && !typing) to = all[all.length - 1]
+  else if (e.key === 'Escape') leaveMenu()
+  else return
+  e.preventDefault()
+  e.stopPropagation()
+  if (to) to.focus({ preventScroll: true })
+})
+
+// redraw part of the page without losing the keyboard's place in it.
+// it goes back to the same button, or to whatever is in that spot now
+function keepPlace(box, redraw, fallback) {
+  const was = box.contains(document.activeElement) ? document.activeElement : null
+  const keyOfButton = (b) => b.dataset.key || b.textContent
+  const place = was ? [...box.querySelectorAll('button')].indexOf(was) : -1
+  redraw()
+  if (!was || was.isConnected) return
+  const all = [...box.querySelectorAll('button')]
+  const to = all.find((b) => keyOfButton(b) === keyOfButton(was)) || fallback(all, place)
+  if (to) to.focus({ preventScroll: true })
+}
+
 // run a tab action, and if the tab is already gone just redraw
 async function act(fn) {
   closeMenu()
@@ -1146,6 +1183,7 @@ function openMenu(node, px, py) {
     parts.push(rule(), item('save a backup', saveBackup), item('load a backup…', pickBackup))
     if (api.sidebarAction && !side) parts.push(item('open in the sidebar', () => api.sidebarAction.open()))
   }
+  if (!menu.contains(document.activeElement)) menuFrom = document.activeElement
   menu.replaceChildren(...parts)
   menu.hidden = false
   menuAt = [px, py]
@@ -1191,9 +1229,9 @@ function tagEditor(tabs, title, px, py) {
         const tag = cleanTag(input.value)
         if (tag) { setTag(tabs, tag, true); render() }
       }
-      if (e.key === 'Escape') closeMenu()
     }
     parts.push(input)
+    if (!menu.contains(document.activeElement)) menuFrom = document.activeElement
     menu.replaceChildren(...parts)
     menu.hidden = false
     placeMenu()
@@ -1211,6 +1249,7 @@ function drawTagbar() {
   bar.hidden = false
   const chip = (label, value, n) => {
     const b = el('button', 'chip', label)
+    b.dataset.key = 'chip' + value
     b.setAttribute('aria-pressed', tagFilter === value)
     if (n != null) b.append(el('span', 'n', ' ' + n))
     if (pastel && value && !special(value)) b.style.setProperty('--tag', tint(value))
@@ -1268,7 +1307,8 @@ function drawTagbar() {
     }
   }
   if (box.children.length) parts.push(box)
-  bar.replaceChildren(...parts)
+  // while it's asking, the safe answer gets the focus
+  keepPlace(bar, () => bar.replaceChildren(...parts), (all) => (asking ? all[all.length - 1] : all.find((b) => b.getAttribute('aria-pressed') === 'true')))
 }
 
 // + tag: with a search, tags everything it found. without one, says how
@@ -1438,12 +1478,14 @@ function rowFor(t, where) {
   const row = el('div', 'row' + (t.active ? ' active' : '') + (t.discarded ? ' asleep' : ''))
   const go = el('button', 'go')
   go.title = t.url || ''
+  go.dataset.key = 'go' + t.id
   // ▸ marks the tab showing in its window
   go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', ltr(where != null ? where : path(t.url))))
   const flags = [...tagsOf(t).map((x) => '#' + x), dupes[sameAs(t)] > 1 && dupes[sameAs(t)] + '×', ago(t), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
   go.append(el('span', 'flags', flags))
   go.onclick = () => act(() => goTo(t))
   const x = el('button', 'x', '×')
+  x.dataset.key = 'x' + t.id
   x.setAttribute('aria-label', 'close ' + (t.title || 'tab'))
   x.onclick = () => act(() => closeTabs([t]))
   row.oncontextmenu = (e) => {
@@ -1480,7 +1522,7 @@ function drawList() {
   if (view === 'graph') return
   const inner = view === 'time' ? timeline() : view === 'shelf' ? shelfView() : grouped()
   const top = list.scrollTop
-  list.replaceChildren(inner)
+  keepPlace(list, () => list.replaceChildren(inner), (all, i) => all[Math.min(i, all.length - 1)])
   list.scrollTop = top
 }
 
@@ -1586,12 +1628,14 @@ function shelfView() {
       const row = el('div', 'row')
       const go = el('button', 'go')
       go.title = x.url
+      go.dataset.key = 'go' + shelf.id + x.url
       go.append(el('span', 'mark', ''), el('span', 'title', x.title || x.url), el('span', 'path', ltr(site(x.url))))
       // opening one takes it off the shelf
       go.onclick = async () => {
         if (await reopen(x, true)) takeOff(shelf.id, [x.url])
       }
       const drop = el('button', 'x', '×')
+      drop.dataset.key = 'x' + shelf.id + x.url
       drop.setAttribute('aria-label', 'take ' + (x.title || 'it') + ' off the shelf')
       drop.onclick = () => takeOff(shelf.id, [x.url])
       row.append(go, drop)
