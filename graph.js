@@ -317,7 +317,7 @@ function build(tabs) {
     if (list.length > 1) {
       sites += 1
       const fav = list.find((t) => t.favIconUrl)
-      parent = add('s' + key, win, 160, { kind: 'site', r: 11, charge: 40, label: host, host, fav: groupBy === 'site' && fav && fav.favIconUrl, count: list.length, home: win })
+      parent = add('s' + key, win, 160, { kind: 'site', r: 11, charge: 40, label: host, host, fav: groupBy !== 'tag' && fav && fav.favIconUrl, count: list.length, home: win })
       links.push({ a: win.id, b: parent.id, kind: 'spoke', len: 130 + 9 * Math.sqrt(list.length) + Math.min(150, 4 * (lone[placeOf(list[0])] || 0)) })
       if (old[parent.id]) { parent.x += move.x; parent.y += move.y }
     }
@@ -1605,7 +1605,39 @@ function drawList() {
   list.scrollTop = top
 }
 
+// by workspace is only for the list. the graph is already laid out that way
+const bySpace = () => groupBy === 'space' && view === 'list' && spaces.length > 1
+function showGroup() {
+  $('group').hidden = view === 'time' || view === 'shelf'
+  $('group-space').hidden = view !== 'list' || spaces.length < 2
+  $('group-space').setAttribute('aria-pressed', bySpace())
+  $('group-tag').setAttribute('aria-pressed', groupBy === 'tag')
+  $('group-site').setAttribute('aria-pressed', groupBy !== 'tag' && !bySpace())
+}
+
+// one section for each workspace, in the order zen has them. inside, websites stay together, biggest first
+function workspaces() {
+  const inner = el('div', 'inner')
+  const tabs = inView.filter((t) => !query || haystack(t).includes(query))
+  const places = [{ id: 'essentials', name: 'essentials' }, ...spaces, { id: null, name: 'no workspace' }]
+  const known = new Set(places.map((p) => p.id))
+  for (const p of places) {
+    const mine = tabs.filter((t) => (known.has(t.space) ? t.space : null) === p.id)
+    if (!mine.length) continue
+    const size = {}
+    for (const t of mine) size[site(t.url)] = (size[site(t.url)] || 0) + 1
+    mine.sort((a, b) => size[site(b.url)] - size[site(a.url)] || site(a.url).localeCompare(site(b.url)))
+    const group = el('div', 'group')
+    group.append(groupHead(p.name, many(mine.length), pastel && tint(p.name)))
+    for (const t of mine) group.append(rowFor(t, site(t.url)))
+    inner.append(group)
+  }
+  if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : nothing() + '.'))
+  return inner
+}
+
 function grouped() {
+  if (bySpace()) return workspaces()
   const inner = el('div', 'inner')
   const groups = shown.slice().sort((a, b) => b.tabs.length - a.tabs.length || a.host.localeCompare(b.host))
   for (const g of groups) {
@@ -1750,7 +1782,7 @@ function setView(next) {
   hover = null
   keyed = false
   // grouping only means something in the graph and the list
-  $('group').hidden = view === 'time' || view === 'shelf'
+  showGroup()
   fitBar()
   peek.hidden = true
   closeMenu()
@@ -1759,11 +1791,10 @@ function setView(next) {
   drawList()
 }
 
-// gather tabs by website or by tag
+// gather tabs by website, tag or workspace
 function setGroup(next) {
   groupBy = next
-  $('group-site').setAttribute('aria-pressed', groupBy === 'site')
-  $('group-tag').setAttribute('aria-pressed', groupBy === 'tag')
+  showGroup()
   try { localStorage.setItem('tab-graph-group', groupBy) } catch (err) {}
   closeMenu()
   resettle = true
@@ -1771,6 +1802,7 @@ function setGroup(next) {
 }
 $('group-site').onclick = () => setGroup('site')
 $('group-tag').onclick = () => setGroup('tag')
+$('group-space').onclick = () => setGroup('space')
 // light or dark, ink or pastel. it follows the computer until you pick light or dark
 const darkOutside = matchMedia('(prefers-color-scheme: dark)')
 function savedLook() {
@@ -1887,6 +1919,7 @@ async function refresh() {
     if (grouped) parts.push(grouped + ' in folders')
     $('counts').textContent += ' · hiding ' + parts.join(' and ')
   }
+  showGroup()
   fitBar()
   drawList()
   if (first || resettle || (!fitted && w && nodes.length)) {
@@ -1921,7 +1954,8 @@ async function start() {
   try {
     const saved = localStorage.getItem('tab-graph-view')
     setView(VIEWS.includes(saved) ? saved : 'graph')
-    if (localStorage.getItem('tab-graph-group') === 'tag') setGroup('tag')
+    const by = localStorage.getItem('tab-graph-group')
+    if (by === 'tag' || by === 'space') setGroup(by)
     const which = localStorage.getItem('tab-graph-scope')
     if (SCOPES.includes(which)) setScope(which)
     if (localStorage.getItem('tab-graph-spaces') === 'here') setSpaceScope('here')
