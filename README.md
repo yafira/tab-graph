@@ -1,6 +1,6 @@
-# tab graph
+# looseleaf
 
-see your open tabs as a map, then tidy them from there. a firefox and zen extension.
+see your open tabs as a graph, then tidy them from there. a firefox and zen extension.
 
 ![32 tabs drawn as a graph, gathered around the websites they're on](docs/graph.png)
 
@@ -71,7 +71,7 @@ right-click empty space on the graph and turn on **sleep tabs after a week**. on
 
 ## sidebar
 
-right-click empty space and choose **open in the sidebar** to keep tab graph next to the page you're on. in firefox it's also under view › sidebar. zen handles extension sidebars its own way, so it may not show up there.
+right-click empty space and choose **open in the sidebar** to keep looseleaf next to the page you're on. in firefox it's also under view › sidebar. zen handles extension sidebars its own way, so it may not show up there.
 
 ## controls
 
@@ -105,7 +105,7 @@ zen doesn't let ordinary extensions see workspaces, so there's a second build th
 1. run `npm install` once, then `npm run build:zen`
 2. in `about:config`, set `extensions.experiments.enabled` to `true`. it lets add-ons that aren't in the store use zen's insides, so only load ones you trust
 3. go to `about:debugging#/runtime/this-firefox`, click "load temporary add-on" and pick `manifest.json` from `build/zen`
-4. remove the regular tab graph there if it's loaded, so you don't have two
+4. remove the regular looseleaf there if it's loaded, so you don't have two
 
 if you only see **1 window** in the header, that's the regular build. the zen one says **workspaces**, and the switch shows up once you have two or more.
 

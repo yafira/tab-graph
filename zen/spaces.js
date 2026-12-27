@@ -1,5 +1,5 @@
 // the zen build's window into workspaces. extensions can't normally see them, so this runs
-// inside the browser and hands tab graph just what it needs: which workspaces there are,
+// inside the browser and hands looseleaf just what it needs: which workspaces there are,
 // which tab is in which, and a way to go to a tab or put one back where it was
 
 const { ExtensionParent } = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs')
@@ -13,7 +13,7 @@ this.zenSpaces = class extends ExtensionAPI {
     const zenOf = (win) => (win.gZenWorkspaces && win.gZenWorkspaces.workspaceEnabled ? win.gZenWorkspaces : null)
     const isLocked = (zen, id) => !!(zen.isSpaceLocked && zen.isSpaceLocked(id))
 
-    // the window tab graph is in comes first
+    // the window looseleaf is in comes first
     function windows() {
       const mine = context.currentWindow || windowTracker.topWindow
       return [...windowTracker.browserWindows()]

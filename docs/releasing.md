@@ -31,14 +31,14 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] turn on sleep tabs after a week (it checks once an hour)
 - [ ] open it in the sidebar
 
-if something breaks, click "inspect" next to tab graph on the `about:debugging` page and look at the console for errors.
+if something breaks, click "inspect" next to looseleaf on the `about:debugging` page and look at the console for errors.
 
 for a fresh, empty browser that reloads the extension every time you save, run `npm install` once and then `npm start`. it opens zen from `/Applications/Zen.app`; if yours lives somewhere else, run `ZEN=/path/to/zen npm start`.
 
 ## publishing
 
 1. `npm run lint` should show no errors
-2. `npm run build` makes `web-ext-artifacts/tab_graph-0.1.0.zip`
+2. `npm run build` makes `web-ext-artifacts/looseleaf_tab_graph-0.1.0.zip`
 3. upload that zip at https://addons.mozilla.org/developers/ and fill in the listing from [`store-listing.md`](store-listing.md)
 
 to keep it for yourself without a public listing, choose "on your own" when uploading. mozilla signs it and gives you an `.xpi` that installs for good.

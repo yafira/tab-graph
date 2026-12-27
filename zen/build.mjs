@@ -12,7 +12,7 @@ cpSync(root + 'zen/spaces.js', out + 'spaces/api.js')
 cpSync(root + 'zen/schema.json', out + 'spaces/schema.json')
 
 const m = JSON.parse(readFileSync(root + 'manifest.json', 'utf8'))
-m.name = 'tab graph for zen'
+m.name = 'looseleaf for zen'
 // its own id, so an update from addons.mozilla.org never swaps it for the regular one
 m.browser_specific_settings.gecko.id = 'tab-graph-zen@electrocutelab.com'
 m.experiment_apis = {

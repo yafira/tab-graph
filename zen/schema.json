@@ -1,7 +1,7 @@
 [
   {
     "namespace": "zenSpaces",
-    "description": "zen's workspaces, for tab graph",
+    "description": "zen's workspaces, for looseleaf",
     "functions": [
       { "name": "read", "type": "function", "async": true, "parameters": [] },
       { "name": "goTo", "type": "function", "async": true, "parameters": [{ "name": "tabId", "type": "integer" }] },

@@ -1,10 +1,10 @@
 # addons.mozilla.org listing
 
-copy these into the form at https://addons.mozilla.org/developers/ when submitting `web-ext-artifacts/tab_graph-0.1.0.zip`.
+copy these into the form at https://addons.mozilla.org/developers/ when submitting `web-ext-artifacts/looseleaf_tab_graph-0.1.0.zip`.
 
 ## name
 
-tab graph
+looseleaf: tab graph
 
 ## summary (250 characters max)
 
@@ -12,7 +12,7 @@ see your open tabs as a graph or a list, grouped by website, with lines showing 
 
 ## description
 
-tab graph turns your open tabs into a map.
+looseleaf turns your open tabs into a graph.
 
 your window sits in the middle. every website you have a few tabs open on becomes a hub, with its tabs gathered around it, and a dashed line joins each tab to the tab it was opened from, so a trail of research shows up as a branch.
 
@@ -37,7 +37,7 @@ prefer rows? switch to the list for the same tabs grouped by website, or the tim
 
 it's drawn like e-ink, in light or dark, with an optional pastel mode that gives every website its own soft colour.
 
-**made for zen, works in firefox.** in zen, extensions can only see the workspace you're in, so tab graph shows that one.
+**made for zen, works in firefox.** in zen, extensions can only see the workspace you're in, so looseleaf shows that one.
 
 **private.** it reads tab titles and addresses to draw the graph, keeps your tags and shelf in your browser, and nothing leaves it.
 

@@ -1,4 +1,4 @@
-// tab graph. window in the middle, a hub for each site with more than one tab,
+// looseleaf. window in the middle, a hub for each site with more than one tab,
 // a node for every tab, and a dashed line from a tab to the tab it was opened from
 
 const api = typeof browser !== 'undefined' ? browser : chrome
@@ -86,6 +86,7 @@ function tint(host) {
   return PASTELS[n % PASTELS.length]
 }
 
+// saved things still say tab-graph, its first name, so nothing gets lost
 // tags. kept in the extension's own storage, keyed by the page's address without the #part,
 // so a tag stays with a page after a restart, and comes back if the page is reopened
 const store = api.storage && api.storage.local
@@ -992,7 +993,7 @@ function saveBackup() {
   const a = el('a')
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
   const d = new Date()
-  a.download = 'tab-graph-' + [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') + '.json'
+  a.download = 'looseleaf-' + [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') + '.json'
   document.body.append(a)
   a.click()
   a.remove()
@@ -1011,7 +1012,7 @@ function pickBackup() {
 async function loadBackup(file) {
   let data = null
   try { data = JSON.parse(await file.text()) } catch (err) {}
-  if (!data || data.app !== 'tab-graph' || data.version !== 1) return say("that file isn't a tab graph backup")
+  if (!data || data.app !== 'tab-graph' || data.version !== 1) return say("that file isn't a looseleaf backup")
 
   const text = (x) => (typeof x === 'string' ? x : '')
   const nextTags = { ...tags }
@@ -1720,7 +1721,7 @@ async function refresh() {
   $('spaces').hidden = spaces.length < 2
   // essentials are in every workspace, so they stay
   if (spaces.length > 1 && spaceScope === 'here') all = all.filter((t) => !t.space || t.space === spaceHere || t.space === 'essentials')
-  // tab graph leaves itself out, also when it's open in a tab and the sidebar
+  // looseleaf leaves itself out, also when it's open in a tab and the sidebar
   const tabs = all.filter((t) => t.id !== selfId && !(t.url || '').startsWith(ownPage))
   const scoped = scope === 'all' ? tabs : tabs.filter(scope === 'pinned' ? (t) => t.pinned : loose)
   $('empty').textContent = nothing()
@@ -1794,7 +1795,7 @@ async function start() {
   await loadSaved()
   setShelfCount()
   await refresh()
-  // changes made in another tab graph, or the sidebar, show up here too
+  // changes made in another looseleaf tab, or the sidebar, show up here too
   if (store && api.storage.onChanged) {
     api.storage.onChanged.addListener((change) => {
       if (change.tags) tags = change.tags.newValue || {}
