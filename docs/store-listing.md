@@ -61,7 +61,7 @@ not needed. it doesn't collect or send any data
 
 ## license
 
-your choice. the store asks for one when you submit
+mit
 
 ## screenshots
 

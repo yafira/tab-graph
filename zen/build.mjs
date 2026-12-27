@@ -7,7 +7,7 @@ const out = root + 'build/zen/'
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out + 'spaces', { recursive: true })
 
-for (const f of ['background.js', 'graph.html', 'graph.css', 'graph.js', 'icon.svg', 'icons', 'fonts']) cpSync(root + f, out + f, { recursive: true })
+for (const f of ['background.js', 'graph.html', 'graph.css', 'graph.js', 'icon.svg', 'LICENSE', 'icons', 'fonts']) cpSync(root + f, out + f, { recursive: true })
 cpSync(root + 'zen/spaces.js', out + 'spaces/api.js')
 cpSync(root + 'zen/schema.json', out + 'spaces/schema.json')
 

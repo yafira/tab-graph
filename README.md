@@ -137,3 +137,7 @@ it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen clo
 - `background.js` the toolbar button, and sleeping old tabs
 - `graph.html`, `graph.css`, `graph.js` the page, with the graph, list, timeline and shelf. the sidebar uses it too
 - `fonts/` departure mono by helena zhang, under the sil open font license (`fonts/OFL.txt`)
+
+## license
+
+[mit](LICENSE). departure mono has its own, the sil open font license.
