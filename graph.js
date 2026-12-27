@@ -37,6 +37,7 @@ const zen = api.zenSpaces || null
 let spaces = []
 let spaceHere = null
 let spaceScope = 'all'
+let zenFailed = false
 async function readTabs() {
   if (!zen) return api.tabs.query({})
   try {
@@ -45,8 +46,11 @@ async function readTabs() {
     spaceHere = got.here
     return got.tabs
   } catch (err) {
-    // zen changed underneath us, so carry on without workspaces
+    // zen changed underneath us, so carry on without workspaces, and say so once
     spaces = []
+    if (!zenFailed) say("couldn't read zen's workspaces, so this is only the one you're in")
+    zenFailed = true
+    console.error(err)
     return api.tabs.query({})
   }
 }
@@ -1425,13 +1429,16 @@ function el(tag, cls, text) {
   return e
 }
 
+// long addresses are cut at the start, which needs right-to-left text. this keeps the slashes in order
+const ltr = (text) => (text ? '\u2066' + text + '\u2069' : '')
+
 // a tab as a row, for the list and the timeline
 function rowFor(t, where) {
   const row = el('div', 'row' + (t.active ? ' active' : '') + (t.discarded ? ' asleep' : ''))
   const go = el('button', 'go')
   go.title = t.url || ''
   // ▸ marks the tab showing in its window
-  go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', where != null ? where : path(t.url)))
+  go.append(el('span', 'mark', t.active ? '▸' : ''), el('span', 'title', t.title || 'untitled'), el('span', 'path', ltr(where != null ? where : path(t.url))))
   const flags = [...tagsOf(t).map((x) => '#' + x), dupes[sameAs(t)] > 1 && dupes[sameAs(t)] + '×', ago(t), t.pinned && 'pinned', t.mutedInfo && t.mutedInfo.muted && 'muted', t.discarded && 'asleep'].filter(Boolean).join(' · ')
   go.append(el('span', 'flags', flags))
   go.onclick = () => act(() => goTo(t))
@@ -1578,7 +1585,7 @@ function shelfView() {
       const row = el('div', 'row')
       const go = el('button', 'go')
       go.title = x.url
-      go.append(el('span', 'mark', ''), el('span', 'title', x.title || x.url), el('span', 'path', site(x.url)))
+      go.append(el('span', 'mark', ''), el('span', 'title', x.title || x.url), el('span', 'path', ltr(site(x.url))))
       // opening one takes it off the shelf
       go.onclick = async () => {
         if (await reopen(x, true)) takeOff(shelf.id, [x.url])
