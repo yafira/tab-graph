@@ -723,6 +723,16 @@ function warm(amount) {
   if (!raf) raf = requestAnimationFrame(loop)
 }
 
+// one line if the header fits, two tidy ones if it doesn't
+const bar = document.querySelector('.bar')
+function fitBar() {
+  bar.classList.remove('two')
+  if (side) return
+  const parts = [...bar.children].filter((x) => x.offsetWidth)
+  const first = parts[0].getBoundingClientRect().bottom
+  bar.classList.toggle('two', parts.some((x) => x.getBoundingClientRect().top > first))
+}
+
 function resize() {
   const box = canvas.getBoundingClientRect()
   if (!box.width || !box.height) return
@@ -1682,6 +1692,7 @@ function setView(next) {
   keyed = false
   // grouping only means something in the graph and the list
   $('group').hidden = view === 'time' || view === 'shelf'
+  fitBar()
   peek.hidden = true
   closeMenu()
   for (const v of VIEWS) $('view-' + v).setAttribute('aria-pressed', view === v)
@@ -1816,6 +1827,7 @@ async function refresh() {
     if (grouped) parts.push(grouped + ' in folders')
     $('counts').textContent += ' · hiding ' + parts.join(' and ')
   }
+  fitBar()
   drawList()
   if (first || resettle || (!fitted && w && nodes.length)) {
     first = false
@@ -1835,6 +1847,8 @@ function later() {
 async function start() {
   setLook(...savedLook())
   new ResizeObserver(resize).observe(canvas)
+  addEventListener('resize', fitBar)
+  document.fonts.ready.then(fitBar)
   darkOutside.addEventListener('change', () => setLook(...savedLook()))
   // the sidebar has no light and dark buttons, so it follows the ones in the tab
   addEventListener('storage', (e) => {
