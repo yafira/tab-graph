@@ -61,10 +61,9 @@ button { font: inherit; color: inherit; }
   font-size: 11px;
 }
 .bar h1 { margin: 0; font-size: 22px; font-weight: 400; line-height: 1; }
-.bar .counts { color: var(--muted); font-variant-numeric: tabular-nums; }
 .bar .spacer { flex: 1 1 0; }
 
-/* when it won't fit on one line: the name, counts and look on top, everything else below */
+/* when it won't fit on one line: the name and look on top, the views and search below */
 .bar.two::after { content: ''; order: 1; flex-basis: 100%; height: 0; margin-top: -10px; }
 .bar.two .seg:not(.small), .bar.two input { order: 2; }
 .bar.two input { margin-left: auto; }
@@ -151,7 +150,10 @@ canvas.grabbing { cursor: grabbing; }
 .empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); font-family: var(--pixel); font-size: 11px; pointer-events: none; }
 
 .menu {
+  z-index: 4;
   min-width: 200px;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 4px 0;
@@ -169,6 +171,7 @@ canvas.grabbing { cursor: grabbing; }
   text-overflow: ellipsis;
   max-width: 260px;
 }
+.menu > * { flex-shrink: 0; }
 .menu button {
   text-align: left;
   padding: 4px 12px;
@@ -328,45 +331,53 @@ canvas.grabbing { cursor: grabbing; }
   .row .path { display: none; }
 }
 
-/* tags: a quiet row under the header, chips that underline like the toggles */
+/* which tabs to show, as a sentence. the boxed words open a menu */
 .tagbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 16px;
-  padding: 8px 20px;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 9px 20px;
   border-bottom: 1px solid var(--line);
+  color: var(--muted);
   font-family: var(--pixel);
   font-size: 11px;
 }
-.tagbar .label,
-.tagbar .hint { color: var(--muted); opacity: 0.55; cursor: default; user-select: none; }
-/* a group label, with a thin rule before it so it doesn't read as a button */
-.tagbar .label { padding-left: 16px; border-left: 1px solid var(--line); }
-.tagbar .chip.add { opacity: 0.8; }
-.tagbar .chip {
-  padding: 0 0 2px;
-  background: none;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  color: var(--muted);
+/* a word stays on the same line as the box after it */
+.tagbar .bit { display: inline-flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; }
+.tagbar .pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--ink);
   cursor: pointer;
 }
-.tagbar .chip:hover { color: var(--ink); }
-.tagbar .chip[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--pop); }
-.tagbar .chip .n { opacity: 0.7; }
-/* in pastel, each tag gets a dot of its colour */
-:root[data-color="pastel"] .tagbar .chip[style*="--tag"]::before {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--tag);
-  vertical-align: 1px;
-}
+.tagbar .pick .word { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.tagbar .pick::after { content: ''; flex: none; border: 4px solid transparent; border-top-color: var(--pop); border-bottom: 0; }
+.tagbar .pick:hover, .tagbar .pick[aria-expanded="true"] { border-color: var(--pop); }
+.tagbar .pick.off { background: none; border-style: dashed; color: var(--muted); }
+.tagbar .pick.off:hover, .tagbar .pick.off[aria-expanded="true"] { color: var(--ink); }
+.tagbar .pick.off::after { display: none; }
+.tagbar .clear { padding: 3px; margin-left: -6px; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.tagbar .clear:hover { color: var(--ink); }
+.tagbar .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; margin-left: auto; }
+.tagbar .counts { font-variant-numeric: tabular-nums; }
 
+/* the choices behind a box */
+.menu .choice { display: flex; align-items: baseline; gap: 8px; font-family: var(--pixel); font-size: 11px; line-height: 18px; }
+.menu .choice::before { content: ''; flex: none; width: 12px; }
+.menu .choice[aria-checked="true"]::before { content: '✓'; }
+.menu .choice[aria-checked="true"] { color: var(--pop); }
+.menu .choice:hover, .menu .choice:focus-visible { color: var(--bg); }
+.menu .choice .word { flex: 1 1 auto; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu .choice .n { margin-left: 18px; opacity: 0.7; font-variant-numeric: tabular-nums; }
+:root[data-color="pastel"] .menu .choice[style*="--tag"] { box-shadow: inset 3px 0 0 var(--tag); }
+.menu .tiphint { padding: 5px 12px; color: var(--muted); font-family: var(--pixel); font-size: 11px; }
 .menu .tagopt { font-family: var(--pixel); font-size: 11px; }
 :root[data-color="pastel"] .menu .tagopt.on { box-shadow: inset 3px 0 0 var(--tag, transparent); }
 .menu .newtag {
@@ -383,7 +394,7 @@ canvas.grabbing { cursor: grabbing; }
 .menu .newtag:focus { outline: none; border-bottom-color: var(--ink); }
 
 /* tidy: the close button for what a filter found, and its are-you-sure */
-.tagbar .act { display: inline-flex; align-items: baseline; gap: 12px; margin-left: auto; }
+.tagbar .act { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .tagbar .q { color: var(--muted); }
 .tagbar .do {
   padding: 2px 8px;
@@ -403,4 +414,5 @@ canvas.grabbing { cursor: grabbing; }
 .side .bar { gap: 8px 16px; padding: 10px 12px 8px; }
 .side .bar h1, .side .bar .spacer, .side .legend, .side .seg.small { display: none; }
 .side .bar input { width: 100%; }
-.side .tagbar { padding: 6px 12px; gap: 4px 12px; }
+.side .tagbar { padding: 8px 12px; gap: 7px 8px; }
+.side .tagbar .bit { gap: 8px; }

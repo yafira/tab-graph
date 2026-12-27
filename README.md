@@ -5,7 +5,7 @@ see your open tabs as a graph, then tidy them from there. a firefox and zen exte
 ![32 tabs drawn as a graph, gathered around the websites they're on](docs/graph.png)
 
 - **see**: tabs gather around their websites, with lines from each tab to the one it was opened from
-- **find**: search, tags, and views for loose tabs, pinned tabs and when you last opened things
+- **find**: search, tags, and views for unpinned tabs, pinned tabs and when you last opened things
 - **tidy**: close duplicates and forgotten tabs, or put them away on a shelf for later. there's undo
 - **private**: nothing leaves your browser
 
@@ -22,9 +22,13 @@ see your open tabs as a graph, then tidy them from there. a firefox and zen exte
 
 switch to **list** in the header for the same tabs as rows, grouped by website, biggest groups first. **timeline** shows them by when you last opened them: today, yesterday, this week and so on. **shelf** is where tabs you put away wait.
 
-switch **by site** to **by tag** to gather tabs around your tags instead of websites. a tab with more than one tag also reaches to its other tags with a dotted line.
+under the header, one sentence says what you're looking at. press a boxed word to change it:
 
-by default it shows **loose tabs** only: the ones that aren't pinned, in essentials or in a folder, so the graph is just the tabs you're actually juggling. the header says how many it's hiding. switch to **pinned** for just your pinned tabs, essentials and zen folders, or **all tabs** to see everything.
+> show **unpinned** tabs in **this workspace** by **site** that are **not opened in a month**
+
+change **site** to **tag** to gather tabs around your tags instead of websites. a tab with more than one tag also reaches to its other tags with a dotted line.
+
+by default it shows **unpinned** tabs only, so the graph is just the ones you're actually juggling. change it to **pinned** for just your pinned tabs, essentials and zen folders, or **all** to see everything. the menu says how many there are of each.
 
 ![the same tabs as a list, grouped by website](docs/list.png)
 
@@ -32,18 +36,18 @@ it's drawn like e-ink, in **light** or **dark**. it follows your computer until 
 
 ## tags
 
-right-click a tab and choose **tag…**, or hover it and press **t**. tick a tag on or off, or type a new one and press enter. right-click a website hub to tag all its tabs at once. or search for something and press **+ tag these** in the tags row to tag everything it found.
+right-click a tab and choose **tag…**, or hover it and press **t**. tick a tag on or off, or type a new one and press enter. right-click a website hub to tag all its tabs at once. or search for something and press **tag these N** to tag everything it found.
 
-tagged tabs get a small square on the graph and show their tags in the list. the row of tags under the header filters to one tag, or to **untagged** to find what still needs sorting. search finds tags too: type `#zines`.
+tagged tabs get a small square on the graph and show their tags in the list. press **+ filter** to see one tag, or **untagged** to find what still needs sorting. search finds tags too: type `#zines`.
 
 tags are saved by page address, so they come back after a restart, or when you reopen the page.
 
 ## tidying
 
-the same row has a **tidy** part that only shows up when there's something to tidy:
+**+ filter** also finds things to tidy, when there are any:
 
 - **duplicates**: the exact same address open more than once. pick it and press **close N extra copies**. it keeps the copy you're on, a pinned one, or the one you opened last
-- **not opened in a week** and **in a month**: tabs you haven't looked at in a while. pick one and press **close these N**
+- **not opened in a week** and **not opened in a month**: tabs you haven't looked at in a while. pick one and press **close these N**
 
 both ask "sure?" first, and never close a pinned tab or the one you're on. on the graph, tabs you haven't opened in a week fade a little, and after a month they fade more. the list shows how long ago each one was opened.
 
@@ -53,13 +57,13 @@ after you close tabs or put them away, a note at the bottom offers **undo** for 
 
 ## putting away
 
-putting tabs away closes them onto the **shelf**, so you can open them again later. right-click a tab, a website or a trail and choose **put away**, or pick a tag or a tidy filter and press **put away these N**. each shelf is named after what went on it, and putting more away under the same name adds to it.
+putting tabs away closes them onto the **shelf**, so you can open them again later. right-click a tab, a website or a trail and choose **put away**, or pick a filter and press **put away these N**. each shelf is named after what went on it, and putting more away under the same name adds to it.
 
 on the shelf, click a tab to open it again (it comes off the shelf), **open all** to bring a whole shelf back, or **let go** to forget it. pinned tabs are never put away.
 
 ## pinned tabs into bookmarks
 
-switch to **pinned** and press **turn these N into bookmarks**. they go in your other bookmarks, in a **looseleaf** folder. in the zen build there's a folder for each workspace, and zen's folders stay folders inside it. essentials are left alone, and pages already bookmarked there aren't saved twice.
+change **unpinned** to **pinned** and press **turn these N into bookmarks**. they go in your other bookmarks, in a **looseleaf** folder. in the zen build there's a folder for each workspace, and zen's folders stay folders inside it. essentials are left alone, and pages already bookmarked there aren't saved twice.
 
 once they're saved you can close the pinned tabs or keep them. to do one workspace at a time, pick **this workspace** first.
 
@@ -106,16 +110,16 @@ a temporary add-on goes away when the browser restarts. your tags and shelf usua
 
 ## zen workspaces
 
-zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. **this workspace** and **all workspaces** switch what's shown, and clicking a tab takes you to its workspace. in the list, **by workspace** gives each one its own section, in the same order as zen's sidebar. undo puts tabs back in the workspace they came from, and so does the shelf. tabs in a locked workspace stay out of it until you unlock it.
+zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. the sentence gets a choice of **this workspace** or **all workspaces**, and clicking a tab takes you to its workspace. in the list, by **workspace** gives each one its own section, in the same order as zen's sidebar. undo puts tabs back in the workspace they came from, and so does the shelf. tabs in a locked workspace stay out of it until you unlock it.
 
-in **by workspace** you can also arrange tabs by hand. drag one up or down, into a folder, or into another workspace, or press **option** (alt) and an arrow key. it moves the real tab, so zen's sidebar changes too. dropping a tab beside a pinned one pins it, and beside an unpinned one unpins it. to move a whole website at once, right-click it and pick **move all to a workspace…**. essentials and split tabs stay where they are.
+there you can also arrange tabs by hand. drag one up or down, into a folder, or into another workspace, or press **option** (alt) and an arrow key. it moves the real tab, so zen's sidebar changes too. dropping a tab beside a pinned one pins it, and beside an unpinned one unpins it. to move a whole website at once, right-click it and pick **move all to a workspace…**. essentials and split tabs stay where they are.
 
 1. run `npm install` once, then `npm run build:zen`
 2. in `about:config`, set `extensions.experiments.enabled` to `true`. it lets add-ons that aren't in the store use zen's insides, so only load ones you trust
 3. go to `about:debugging#/runtime/this-firefox`, click "load temporary add-on" and pick `manifest.json` from `build/zen`
 4. remove the regular looseleaf there if it's loaded, so you don't have two
 
-if you only see **1 window** in the header, that's the regular build. the zen one says **workspaces**, and the switch shows up once you have two or more.
+if the sentence doesn't mention workspaces, that's the regular build. in the zen one they show up once you have two or more.
 
 it's a separate add-on with its own tags and shelf. to bring yours over, save a backup in the regular one and load it here.
 

@@ -10,28 +10,13 @@
 <body>
 <header class="bar">
   <h1>looseleaf</h1>
-  <span class="counts" id="counts"></span>
-  <span class="spacer"></span>
-  <div class="seg" role="group" aria-label="which tabs">
-    <button id="scope-loose" aria-pressed="true" title="tabs that aren't pinned, in essentials or in a folder">loose tabs</button>
-    <button id="scope-pinned" aria-pressed="false" title="pinned tabs, essentials and zen folders">pinned</button>
-    <button id="scope-all" aria-pressed="false">all tabs</button>
-  </div>
-  <div class="seg" role="group" aria-label="which workspaces" id="spaces" hidden>
-    <button id="space-here" aria-pressed="false">this workspace</button>
-    <button id="space-all" aria-pressed="true">all workspaces</button>
-  </div>
   <div class="seg" role="group" aria-label="view">
     <button id="view-graph" aria-pressed="true">graph</button>
     <button id="view-list" aria-pressed="false">list</button>
     <button id="view-time" aria-pressed="false" title="tabs by when you last opened them">timeline</button>
     <button id="view-shelf" aria-pressed="false" title="tabs you put away">shelf</button>
   </div>
-  <div class="seg" role="group" aria-label="gather tabs by" id="group">
-    <button id="group-site" aria-pressed="true">by site</button>
-    <button id="group-tag" aria-pressed="false">by tag</button>
-    <button id="group-space" aria-pressed="false" hidden>by workspace</button>
-  </div>
+  <span class="spacer"></span>
   <input id="q" type="search" placeholder="find a tab  /" aria-label="find a tab">
   <div class="seg small" role="group" aria-label="look">
     <button id="theme-light" aria-pressed="false">light</button>
@@ -39,7 +24,7 @@
     <button id="color" title="give each website a pastel colour">pastel</button>
   </div>
 </header>
-<nav class="tagbar" id="tagbar" aria-label="filter by tag" hidden></nav>
+<nav class="tagbar" id="tagbar" aria-label="which tabs to show"><span class="counts" id="counts"></span></nav>
 <div class="tip" id="hint" hidden>
   <span>right-click a tab to tag it, close it or put it on the shelf</span>
   <button id="hint-ok">got it</button>

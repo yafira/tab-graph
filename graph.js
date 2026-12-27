@@ -895,6 +895,11 @@ const menu = $('menu')
 
 function closeMenu() {
   menu.hidden = true
+  if (openPick) {
+    const b = pickFor(openPick)
+    if (b) b.setAttribute('aria-expanded', false)
+  }
+  openPick = null
 }
 
 // one line for the first time. it goes for good once you press got it or right-click something
@@ -914,7 +919,10 @@ $('hint-ok').onclick = doneHinting
 // where the keyboard was before the menu opened, so escape can go back there
 let menuFrom = null
 function leaveMenu() {
+  const pick = openPick
   closeMenu()
+  // the row may have been redrawn since
+  if (pick) menuFrom = pickFor(pick)
   if (menuFrom && menuFrom.isConnected) menuFrom.focus({ preventScroll: true })
 }
 
@@ -1400,45 +1408,135 @@ function tagEditor(tabs, title, px, py) {
 
 // the row of tags under the header. click one to see only those tabs
 let tagCounts = {}
-function drawTagbar() {
-  const bar = $('tagbar')
-  // only tags that have a tab open right now
-  const names = allTags().filter((t) => tagCounts[t] || tagFilter === t)
-  bar.hidden = false
-  const chip = (label, value, n) => {
-    const b = el('button', 'chip', label)
-    b.dataset.key = 'chip' + value
-    b.setAttribute('aria-pressed', tagFilter === value)
-    if (n != null) b.append(el('span', 'n', ' ' + n))
-    if (pastel && value && !special(value)) b.style.setProperty('--tag', tint(value))
+// which tabs to show, as a sentence. each choice is a word you can press to change it
+const FILTERS = { [UNTAGGED]: 'untagged', [DUPES]: 'duplicates', [WEEK]: 'not opened in a week', [MONTH]: 'not opened in a month' }
+const filterName = (f) => FILTERS[f] || '#' + f
+let openPick = null
+const countsBox = $('counts')
+
+function setFilter(next) {
+  tagFilter = next
+  asking = false
+  resettle = true
+  refresh()
+}
+
+// each one: its choices as [value, name, how many], what's chosen, and what choosing does
+const PICKS = {
+  scope: {
+    label: 'which tabs',
+    now: () => scope,
+    options: () => [['loose', 'unpinned', scopeCounts.loose], ['pinned', 'pinned', scopeCounts.pinned], ['all', 'all', scopeCounts.all]],
+    set: (v) => setScope(v)
+  },
+  space: {
+    label: 'which workspaces',
+    now: () => spaceScope,
+    options: () => [['here', 'this workspace'], ['all', 'all workspaces']],
+    set: (v) => setSpaceScope(v)
+  },
+  group: {
+    label: 'gather tabs by',
+    now: () => (bySpace() ? 'space' : groupBy === 'tag' ? 'tag' : 'site'),
+    // by workspace is only for the list. the graph is already laid out that way
+    options: () => [['site', 'site'], ['tag', 'tag'], ...(view === 'list' && spaces.length > 1 ? [['space', 'workspace']] : [])],
+    set: (v) => setGroup(v)
+  },
+  filter: {
+    label: 'filter',
+    now: () => tagFilter,
+    options: () => {
+      const names = allTags().filter((t) => tagCounts[t] || tagFilter === t)
+      const tidy = [DUPES, WEEK, MONTH].filter((f) => tagCounts[f])
+      return [
+        [null, 'everything'],
+        ...(tidy.length ? [null, ...tidy.map((f) => [f, filterName(f), tagCounts[f]])] : []),
+        ...(names.length ? [null, ...names.map((t) => [t, '#' + t, tagCounts[t] || 0]), [UNTAGGED, 'untagged', tagCounts[UNTAGGED] || 0]] : [])
+      ]
+    },
+    set: setFilter
+  }
+}
+
+function pickButton(key, word, off) {
+  const b = el('button', 'pick' + (off ? ' off' : ''))
+  b.append(el('span', 'word', word))
+  b.dataset.key = 'pick-' + key
+  b.setAttribute('aria-haspopup', 'menu')
+  b.setAttribute('aria-expanded', openPick === key)
+  b.setAttribute('aria-label', PICKS[key].label + ': ' + word)
+  b.onclick = () => (openPick === key ? leaveMenu() : showPick(key, b))
+  return b
+}
+
+const pickFor = (key) => $('tagbar').querySelector('[data-key="pick-' + key + '"]')
+
+function showPick(key, button) {
+  const pick = PICKS[key]
+  const now = pick.now()
+  closeMenu()
+  const parts = pick.options().map((o) => {
+    if (!o) return el('hr')
+    const [value, name, n] = o
+    const b = el('button', 'choice')
+    b.append(el('span', 'word', name))
+    if (n != null) b.append(el('span', 'n', n))
+    b.setAttribute('role', 'menuitemradio')
+    b.setAttribute('aria-checked', value === now)
+    if (pastel && key === 'filter' && value && !special(value)) b.style.setProperty('--tag', tint(value))
     b.onclick = () => {
-      tagFilter = tagFilter === value ? null : value
-      asking = false
-      resettle = true
-      closeMenu()
-      refresh()
+      leaveMenu()
+      if (value !== now) pick.set(value)
     }
     return b
+  })
+  // a way in before the first tag exists
+  if (key === 'filter' && !allTags().length) parts.push(el('hr'), el('div', 'tiphint', 'right-click a tab to tag it'))
+  menuFrom = button
+  openPick = key
+  button.setAttribute('aria-expanded', true)
+  menu.replaceChildren(...parts)
+  menu.hidden = false
+  menu.scrollTop = 0
+  const box = menu.parentElement.getBoundingClientRect()
+  const r = button.getBoundingClientRect()
+  menuAt = [r.left - box.left, r.bottom - box.top + 6]
+  placeMenu()
+  const chosen = menu.querySelector('[aria-checked="true"]') || menu.querySelector('button')
+  chosen.focus({ preventScroll: true })
+}
+
+function drawTagbar() {
+  const bar = $('tagbar')
+  const parts = []
+  const bit = (word, ...rest) => {
+    const x = el('span', 'bit')
+    if (word) x.append(el('span', '', word))
+    x.append(...rest)
+    parts.push(x)
   }
-  const parts = [chip('everything', null)]
-  // tidy: only the ones that have something in them
-  const tidyChips = [
-    tagCounts[DUPES] && chip('duplicates', DUPES, tagCounts[DUPES]),
-    tagCounts[WEEK] && chip('not opened in a week', WEEK, tagCounts[WEEK]),
-    tagCounts[MONTH] && chip('in a month', MONTH, tagCounts[MONTH])
-  ].filter(Boolean)
-  if (tidyChips.length || special(tagFilter) && tagFilter !== UNTAGGED) parts.push(el('span', 'label', 'tidy'), ...tidyChips)
-  // tags always show, so there's a way in before the first one exists
-  parts.push(el('span', 'label', 'tags'))
-  if (names.length) {
-    parts.push(
-      ...names.map((name) => chip('#' + name, name, tagCounts[name] || 0)),
-      chip('untagged', UNTAGGED, tagCounts[UNTAGGED] || 0)
-    )
+  const chosen = (key) => (PICKS[key].options().find((o) => o && o[0] === PICKS[key].now()) || [])[1]
+  const shelf = view === 'shelf'
+  // the shelf only goes by workspace
+  bar.hidden = shelf && spaces.length < 2
+  if (shelf) {
+    bit('show shelves from', pickButton('space', chosen('space')))
+  } else {
+    bit('show', pickButton('scope', chosen('scope')), el('span', '', 'tabs'))
+    if (spaces.length > 1) bit('in', pickButton('space', chosen('space')))
+    if (view !== 'time') bit('by', pickButton('group', chosen('group')))
+    if (tagFilter) {
+      const x = el('button', 'clear', '×')
+      x.dataset.key = 'clear'
+      x.title = 'show everything'
+      x.setAttribute('aria-label', 'show everything')
+      x.onclick = () => { closeMenu(); setFilter(null) }
+      bit(special(tagFilter) ? 'that are' : 'tagged', pickButton('filter', filterName(tagFilter)), x)
+    } else {
+      bit('', pickButton('filter', '+ filter', true))
+    }
   }
-  parts.push(addTag())
   // with a filter on, offer to put away what it found, or close it after asking
-  const shelfName = { [UNTAGGED]: 'untagged', [WEEK]: 'not opened in a week', [MONTH]: 'not opened in a month' }
   const box = el('span', 'act')
   const pins = scope === 'pinned' && !booked ? inView.filter(bookable) : []
   if (booking) box.append(el('span', 'q', 'saving bookmarks…'))
@@ -1451,7 +1549,7 @@ function drawTagbar() {
   const away = tagFilter && tagFilter !== DUPES ? closable(inView).filter(reopenable) : []
   if (away.length && !asking) {
     const b = el('button', 'do', 'put away ' + (away.length === 1 ? 'this one' : 'these ' + away.length))
-    b.onclick = () => act(() => putAway(away, shelfName[tagFilter] || '#' + tagFilter))
+    b.onclick = () => act(() => putAway(away, filterName(tagFilter)))
     box.append(b)
   }
   if (tagFilter === DUPES || tagFilter === WEEK || tagFilter === MONTH) {
@@ -1472,29 +1570,25 @@ function drawTagbar() {
       box.append(el('span', 'q', 'sure?'), yes, no)
     }
   }
-  if (box.children.length) parts.push(box)
+  // with a search on, everything it found can be tagged at once
+  const found = query ? inView.filter((t) => haystack(t).includes(query)) : []
+  if (found.length && !asking) box.prepend(tagThese(found))
+  const end = el('span', 'end')
+  end.append(countsBox)
+  if (box.children.length) end.append(box)
+  countsBox.hidden = shelf
+  box.hidden = shelf
+  parts.push(end)
   // while it's asking, the safe answer gets the focus
-  keepPlace(bar, () => bar.replaceChildren(...parts), (all) => (asking ? all[all.length - 1] : all.find((b) => b.getAttribute('aria-pressed') === 'true')))
+  keepPlace(bar, () => bar.replaceChildren(...parts), (all) => (asking ? all[all.length - 1] : pickFor('filter') || all[0]))
 }
 
-// + tag: with a search, tags everything it found. without one, says how
-let hinting = false
-function addTag() {
-  const found = query ? inView.filter((t) => haystack(t).includes(query)) : []
-  if (hinting && !found.length) {
-    return el('span', 'hint', 'right-click a tab, or press t over it')
-  }
-  const b = el('button', 'chip add', found.length ? '+ tag these ' + found.length : '+ tag')
-  b.onclick = (e) => {
-    e.stopPropagation()
-    if (!found.length) {
-      hinting = true
-      drawTagbar()
-      setTimeout(() => { hinting = false; drawTagbar() }, 3000)
-      return
-    }
+function tagThese(found) {
+  const b = el('button', 'do', 'tag these ' + found.length)
+  b.onclick = () => {
     const box = menu.parentElement.getBoundingClientRect()
     const r = b.getBoundingClientRect()
+    closeMenu()
     tagEditor(found, '"' + query + '"', r.left - box.left, r.bottom - box.top + 6)
   }
   return b
@@ -1860,15 +1954,7 @@ function drawList() {
   list.scrollTop = top
 }
 
-// by workspace is only for the list. the graph is already laid out that way
 const bySpace = () => groupBy === 'space' && view === 'list' && spaces.length > 1
-function showGroup() {
-  $('group').hidden = view === 'time' || view === 'shelf'
-  $('group-space').hidden = view !== 'list' || spaces.length < 2
-  $('group-space').setAttribute('aria-pressed', bySpace())
-  $('group-tag').setAttribute('aria-pressed', groupBy === 'tag')
-  $('group-site').setAttribute('aria-pressed', groupBy !== 'tag' && !bySpace())
-}
 
 // one section for each workspace, both in the order zen has them, so you can arrange tabs by hand
 function workspaces() {
@@ -2049,28 +2135,23 @@ function setView(next) {
   // nothing on the graph stays picked, so delete can't close a tab you can't see
   hover = null
   keyed = false
-  // grouping only means something in the graph and the list
-  showGroup()
   fitBar()
   peek.hidden = true
   closeMenu()
   for (const v of VIEWS) $('view-' + v).setAttribute('aria-pressed', view === v)
   try { localStorage.setItem('tab-graph-view', view) } catch (err) {}
   drawList()
+  drawTagbar()
 }
 
 // gather tabs by website, tag or workspace
 function setGroup(next) {
   groupBy = next
-  showGroup()
   try { localStorage.setItem('tab-graph-group', groupBy) } catch (err) {}
   closeMenu()
   resettle = true
   if (!first) refresh()
 }
-$('group-site').onclick = () => setGroup('site')
-$('group-tag').onclick = () => setGroup('tag')
-$('group-space').onclick = () => setGroup('space')
 // light or dark, ink or pastel. it follows the computer until you pick light or dark
 const darkOutside = matchMedia('(prefers-color-scheme: dark)')
 function savedLook() {
@@ -2108,7 +2189,6 @@ const SCOPES = ['loose', 'pinned', 'all']
 function setScope(next) {
   booked = null
   scope = next
-  for (const x of SCOPES) $('scope-' + x).setAttribute('aria-pressed', scope === x)
   try { localStorage.setItem('tab-graph-scope', scope) } catch (err) {}
   closeMenu()
   resettle = true
@@ -2118,46 +2198,43 @@ function setScope(next) {
 function setSpaceScope(next) {
   booked = null
   spaceScope = next
-  for (const x of ['here', 'all']) $('space-' + x).setAttribute('aria-pressed', spaceScope === x)
   try { localStorage.setItem('tab-graph-spaces', spaceScope) } catch (err) {}
   closeMenu()
   resettle = true
   if (!first) refresh()
 }
-$('space-here').onclick = () => setSpaceScope('here')
-$('space-all').onclick = () => setSpaceScope('all')
-
-for (const x of SCOPES) $('scope-' + x).onclick = () => setScope(x)
 
 for (const v of VIEWS) $('view-' + v).onclick = () => setView(v)
 list.addEventListener('scroll', closeMenu)
 addEventListener('pointerdown', (e) => {
-  if (!menu.hidden && !menu.contains(e.target)) closeMenu()
+  // a box in the sentence opens and closes its own
+  if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.pick')) closeMenu()
 })
 
 // reading tabs, and keeping up as they change
 let first = true
 let timer = 0
 
-// loose tabs are the everyday ones: not pinned (zen's essentials and folders are pinned)
+// loose tabs (unpinned, on the page) are the everyday ones: not pinned (zen's essentials and folders are pinned)
 // and not in a tab group, which is how firefox describes folders
 const NO_GROUP = -1
 const loose = (t) => !t.pinned && (t.groupId == null || t.groupId === NO_GROUP)
 let scope = 'loose'
+let scopeCounts = {}
 // what to say when there's nothing to show
-const nothing = () => (scope === 'pinned' ? 'no pinned tabs' : scope === 'loose' ? 'no loose tabs' : 'no other tabs are open')
+const nothing = () => (scope === 'pinned' ? 'no pinned tabs' : scope === 'loose' ? 'no unpinned tabs' : 'no other tabs are open')
 let resettle = false
 
 async function refresh() {
   let all = await readTabs()
-  $('spaces').hidden = spaces.length < 2
   // essentials are in every workspace, so they stay
   if (spaces.length > 1 && spaceScope === 'here') all = all.filter((t) => !t.space || t.space === spaceHere || t.space === 'essentials')
   // looseleaf leaves itself out, also when it's open in a tab and the sidebar
   const tabs = all.filter((t) => t.id !== selfId && !(t.url || '').startsWith(ownPage))
+  scopeCounts = { loose: tabs.filter(loose).length, pinned: tabs.filter((t) => t.pinned).length, all: tabs.length }
   const scoped = scope === 'all' ? tabs : tabs.filter(scope === 'pinned' ? (t) => t.pinned : loose)
   $('empty').textContent = nothing()
-  // count tags among the tabs in view, for the tag row
+  // count tags among the tabs in view, for the filter menu
   tagCounts = {}
   for (const t of scoped) {
     const tl = tagsOf(t)
@@ -2177,19 +2254,12 @@ async function refresh() {
   setShelfCount()
   showHint()
   build(kept)
+  // the header says how many. the rest is there when you point at it
+  const detail = $('counts').textContent
+  $('counts').textContent = many(kept.length)
+  const left = scopeCounts.all - scoped.length
+  $('counts').title = detail + (left ? ' · hiding ' + left : '')
   drawTagbar()
-  const names = { [UNTAGGED]: 'untagged', [DUPES]: 'duplicates', [WEEK]: 'not opened in a week', [MONTH]: 'not opened in a month' }
-  if (tagFilter) $('counts').textContent += ' · ' + (names[tagFilter] || '#' + tagFilter)
-  // say what's being left out, so it's clear the filter is doing something
-  const pinned = tabs.filter((t) => t.pinned).length
-  const grouped = tabs.filter((t) => !t.pinned && t.groupId != null && t.groupId !== NO_GROUP).length
-  if (scope === 'loose' && pinned + grouped > 0) {
-    const parts = []
-    if (pinned) parts.push(pinned + ' pinned')
-    if (grouped) parts.push(grouped + ' in folders')
-    $('counts').textContent += ' · hiding ' + parts.join(' and ')
-  }
-  showGroup()
   fitBar()
   drawList()
   if (first || resettle || (!fitted && w && nodes.length)) {

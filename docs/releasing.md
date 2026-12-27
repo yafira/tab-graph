@@ -11,7 +11,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] right-click a hub and close all its tabs, then right-click empty space and reopen one
 - [ ] hover a tab and press delete
 - [ ] switch to list, close a tab with ×, switch back
-- [ ] pin a tab, switch to pinned, then all tabs
+- [ ] pin a tab, change unpinned to pinned, then all
 - [ ] pin a tab, turn it into a bookmark, close it, then undo
 - [ ] press / and search for a site, then press enter
 - [ ] zoom in, then press 0 to see the whole graph again
@@ -22,7 +22,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] open the same page twice, pick duplicates, close the extra copy
 - [ ] pick not opened in a week, press close, then press no
 - [ ] try light, dark and pastel
-- [ ] switch to by tag, then back to by site
+- [ ] change by site to by tag, then back
 - [ ] point at a tab that was opened from another and check the trail lights up, then copy it and paste it somewhere
 - [ ] close a whole website, then press undo
 - [ ] put a tab away, open the shelf, open it again
