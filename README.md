@@ -122,10 +122,21 @@ zen doesn't let ordinary extensions see workspaces, so there's a second build th
 
 there you can also arrange tabs by hand. drag one up or down, into a folder, or into another workspace, or press **option** (alt) and an arrow key. it moves the real tab, so zen's sidebar changes too. dropping a tab beside a pinned one pins it, and beside an unpinned one unpins it. to move a whole website at once, right-click it and pick **move all to a workspace…**. essentials and split tabs stay where they are.
 
-1. run `npm install` once, then `npm run build:zen`
-2. in `about:config`, set `extensions.experiments.enabled` to `true`. it lets add-ons that aren't in the store use zen's insides, so only load ones you trust
-3. go to `about:debugging#/runtime/this-firefox`, click "load temporary add-on" and pick `manifest.json` from `build/zen`
-4. remove the regular looseleaf there if it's loaded, so you don't have two
+### install it for good
+
+1. get `looseleaf_for_zen-1.0.0.zip` from [releases](https://github.com/yafira/tab-graph/releases), or make it with `npm install` and `npm run build:zen`
+2. in `about:config`, set `extensions.experiments.enabled` to `true` and `xpinstall.signatures.required` to `false`. the first lets add-ons use zen's insides, and the second lets you install ones mozilla hasn't signed
+3. in `about:addons`, open the gear menu, pick "install add-on from file" and choose the zip
+4. set `xpinstall.signatures.required` back to `true`. while it's off, zen won't stop any unsigned add-on, so don't leave it that way. leave `extensions.experiments.enabled` on, looseleaf needs it
+5. remove the regular looseleaf if you have it, so you don't have two
+
+if zen ever switches it off, do steps 2 to 4 again. it doesn't update by itself, so get new versions from the same page. if you had it loaded as a temporary add-on, save a backup before you remove that one.
+
+### try it until you quit
+
+set `extensions.experiments.enabled` to `true` in `about:config`, then go to `about:debugging#/runtime/this-firefox`, click "load temporary add-on" and pick the zip.
+
+### good to know
 
 if the sentence doesn't mention workspaces, that's the regular build. in the zen one they show up once you have two or more.
 

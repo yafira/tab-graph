@@ -45,4 +45,18 @@ for a fresh, empty browser that reloads the extension every time you save, run `
 2. `npm run build` makes `web-ext-artifacts/looseleaf_tab_graph-1.0.0.zip`
 3. upload that zip at https://addons.mozilla.org/developers/ and fill in the listing from [`store-listing.md`](store-listing.md)
 
+### the zen build
+
+addons.mozilla.org doesn't take it, so it goes on github.
+
+1. `npm run build:zen` makes `web-ext-artifacts/looseleaf_for_zen-1.0.0.zip`
+2. push everything, then go to https://github.com/yafira/tab-graph/releases/new
+3. make a new tag, `v1.0.0`, and call the release "looseleaf 1.0.0"
+4. attach the zip, and link to the install steps in the [readme](../README.md#zen-workspaces)
+5. publish it, then install it from there once to check it works
+
+for the next version, change the number in `manifest.json` and `package.json`, and in the zip names here and in the readme.
+
+### just for you
+
 to keep it for yourself without a public listing, choose "on your own" when uploading. mozilla signs it and gives you an `.xpi` that installs for good.
