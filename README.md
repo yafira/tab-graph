@@ -44,7 +44,7 @@ tags are saved by page address, so they come back after a restart, or when you r
 
 ## tidying
 
-**+ filter** also finds things to tidy, when there are any:
+**+ filter** also finds things to tidy, when there are any. it says so if you have duplicates:
 
 - **duplicates**: the exact same address open more than once. pick it and press **close N extra copies**. it keeps the copy you're on, a pinned one, or the one you opened last
 - **not opened in a week** and **not opened in a month**: tabs you haven't looked at in a while. pick one and press **close these N**

@@ -1796,7 +1796,9 @@ function drawTagbar() {
       x.onclick = () => { closeMenu(); setFilter(null) }
       bit(special(tagFilter) ? 'that are' : 'tagged', pickButton('filter', filterName(tagFilter)), x)
     } else {
-      bit('', pickButton('filter', '+ filter', true))
+      // duplicates are worth a nudge
+      const extra = tagCounts[DUPES] || 0
+      bit('', pickButton('filter', '+ filter' + (extra ? ' · ' + extra + ' duplicates' : ''), true))
     }
   }
   // with a filter on, offer to put away what it found, or close it after asking
