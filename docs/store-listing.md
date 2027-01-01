@@ -1,6 +1,6 @@
 # addons.mozilla.org listing
 
-copy these into the form at https://addons.mozilla.org/developers/ when submitting `web-ext-artifacts/looseleaf_tab_graph-0.1.0.zip`.
+copy these into the form at https://addons.mozilla.org/developers/ when submitting `web-ext-artifacts/looseleaf_tab_graph-1.0.0.zip`.
 
 ## name
 

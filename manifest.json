@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "looseleaf: tab graph",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "see your open tabs as a graph. sites are hubs, tabs are nodes, and you can close, pin, reload and move tabs from the graph.",
   "permissions": [
     "tabs",

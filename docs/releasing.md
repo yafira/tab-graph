@@ -42,7 +42,7 @@ for a fresh, empty browser that reloads the extension every time you save, run `
 ## publishing
 
 1. `npm run lint` should show no errors
-2. `npm run build` makes `web-ext-artifacts/looseleaf_tab_graph-0.1.0.zip`
+2. `npm run build` makes `web-ext-artifacts/looseleaf_tab_graph-1.0.0.zip`
 3. upload that zip at https://addons.mozilla.org/developers/ and fill in the listing from [`store-listing.md`](store-listing.md)
 
 to keep it for yourself without a public listing, choose "on your own" when uploading. mozilla signs it and gives you an `.xpi` that installs for good.
