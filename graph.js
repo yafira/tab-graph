@@ -1082,9 +1082,10 @@ const openShelves = () => shelves.filter((x) => !x.space || !lockedSpaces.includ
 const sameShelf = (x, name, space) => x.name === name && (x.space ? x.space.id : null) === (space ? space.id : null)
 
 // open a page from a shelf, back in its workspace. says whether it opened
-async function reopen(x, shelf, show) {
+async function reopen(x, shelf, show, asleep) {
   const space = spaceOf(shelf)
-  const tab = await api.tabs.create({ url: x.url, active: show && !space }).catch(() => null)
+  const how = asleep ? { active: false, discarded: true, title: x.title || x.url } : { active: show && !space }
+  const tab = await api.tabs.create({ url: x.url, ...how }).catch(() => null)
   if (tab && space) {
     await zen.moveTo(tab.id, space.id).catch(() => {})
     if (show) await zen.goTo(tab.id).catch(() => {})
@@ -1175,23 +1176,32 @@ function bookedBar(box) {
 // a backup is a small json file with your tags and shelf
 function saveBackup() {
   const data = { app: 'tab-graph', version: 1, saved: new Date().toISOString(), tags, shelves }
-  const a = el('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+  saveFile('looseleaf-' + today() + '.json', JSON.stringify(data, null, 2), 'application/json')
+}
+
+function today() {
   const d = new Date()
-  a.download = 'looseleaf-' + [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') + '.json'
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
+}
+
+function saveFile(name, text, type) {
+  const a = el('a')
+  a.href = URL.createObjectURL(new Blob([text], { type }))
+  a.download = name
   document.body.append(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 60000)
 }
 
-function pickBackup() {
+function pickFile(accept, then) {
   const input = el('input')
   input.type = 'file'
-  input.accept = '.json,application/json'
-  input.onchange = () => { if (input.files[0]) loadBackup(input.files[0]) }
+  input.accept = accept
+  input.onchange = () => { if (input.files[0]) then(input.files[0]) }
   input.click()
 }
+const pickBackup = () => pickFile('.json,application/json', loadBackup)
 
 // loading adds to what's here. it never removes a tag or a page from the shelf
 async function loadBackup(file) {
@@ -1238,6 +1248,212 @@ async function loadBackup(file) {
   setShelfCount()
   later()
   say(tagged || added ? 'added tags on ' + tagged + (tagged === 1 ? ' page' : ' pages') + ' and ' + many(added) + ' to the shelf' : 'everything in that backup is already here')
+}
+
+// exporting: the tabs you're looking at, in the same sections, as [[name, folder…], tabs]
+function sections() {
+  const mine = (tabs) => tabs.filter((t) => reopenable(t) && (!query || haystack(t).includes(query)))
+  let out = []
+  if (view === 'time') out = timeBuckets().map(([name, tabs]) => [[name], mine(tabs)])
+  else if (bySpace()) {
+    const at = new Map()
+    for (const t of inView) {
+      const s = spaces.find((x) => x.id === t.space)
+      const path = [s ? s.name : t.space === 'essentials' ? 'essentials' : 'no workspace', ...(t.folders || [])]
+      const key = (s ? s.id : path[0]) + ' ' + (t.folderId || '')
+      if (!at.has(key)) at.set(key, [path, []])
+      at.get(key)[1].push(t)
+    }
+    // zen's own order, with each workspace kept together
+    const place = (name) => (name === 'essentials' ? -1 : name === 'no workspace' ? spaces.length : spaces.findIndex((s) => s.name === name))
+    out = [...at.values()].sort((a, b) => place(a[0][0]) - place(b[0][0])).map(([path, tabs]) => [path, mine(tabs)])
+  } else out = byHost().map((g) => [[g.host + (g.place ? ' · ' + g.place : '')], mine(g.tabs)])
+  return out.filter((x) => x[1].length)
+}
+
+const flat = (text) => (text || '').replace(/\s+/g, ' ').trim()
+const nameOfTab = (t) => flat(t.title) || t.url
+const mdLink = (t) => '[' + nameOfTab(t).replace(/[\\[\]]/g, '\\$&') + '](' + (/[()\s]/.test(t.url) ? '<' + t.url + '>' : t.url) + ')'
+
+function asMarkdown(parts) {
+  const lines = ['# tabs, ' + today()]
+  for (const [path, tabs] of parts) {
+    lines.push('', '## ' + path.map(flat).join(' / '), '')
+    for (const t of tabs) lines.push('- ' + [mdLink(t), ...tagsOf(t).map((x) => '#' + x)].join(' '))
+  }
+  return lines.join('\n') + '\n'
+}
+
+// the bookmarks file every browser can import
+function asBookmarks(parts) {
+  const safe = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const lines = ['<!DOCTYPE NETSCAPE-Bookmark-file-1>', '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">', '<TITLE>Bookmarks</TITLE>', '<H1>Bookmarks</H1>', '<DL><p>', '<DT><H3>looseleaf ' + today() + '</H3>', '<DL><p>']
+  for (const [path, tabs] of parts) {
+    lines.push('<DT><H3>' + safe(path.map(flat).join(' / ')) + '</H3>', '<DL><p>')
+    for (const t of tabs) lines.push('<DT><A HREF="' + safe(t.url) + '"' + (tagsOf(t).length ? ' TAGS="' + safe(tagsOf(t).join(',')) + '"' : '') + '>' + safe(nameOfTab(t)) + '</A>')
+    lines.push('</DL><p>')
+  }
+  return [...lines, '</DL><p>', '</DL><p>'].join('\n') + '\n'
+}
+
+function asSheet(parts) {
+  // a title that starts like a formula would run as one, so it gets a quote in front
+  const cell = (x) => '"' + String(x).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"'
+  const rows = [['title', 'address', 'section', 'pinned', 'tags', 'last opened']]
+  for (const [path, tabs] of parts) {
+    for (const t of tabs) rows.push([nameOfTab(t), t.url, path.map(flat).join(' / '), t.pinned ? 'yes' : '', tagsOf(t).join(' '), t.lastAccessed ? new Date(t.lastAccessed).toISOString().slice(0, 10) : ''])
+  }
+  // the mark at the start lets excel read accents
+  return '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+}
+
+const KINDS = {
+  md: [asMarkdown, 'text/markdown'],
+  html: [asBookmarks, 'text/html'],
+  csv: [asSheet, 'text/csv']
+}
+function exportTabs(kind) {
+  const parts = sections()
+  const n = parts.reduce((sum, x) => sum + x[1].length, 0)
+  const [write, type] = KINDS[kind]
+  saveFile('looseleaf-tabs-' + today() + '.' + kind, write(parts), type)
+  say('exported ' + many(n))
+}
+
+function showMoving(button) {
+  const parts = sections()
+  const n = parts.reduce((sum, x) => sum + x[1].length, 0)
+  const skipped = inView.filter((t) => !reopenable(t) && (!query || haystack(t).includes(query))).length
+  const rows = [head(n ? 'export ' + many(n) : 'nothing here to export')]
+  if (n) {
+    rows.push(
+      item('copy links', async () => {
+        await navigator.clipboard.writeText(parts.flatMap((x) => x[1]).map((t) => '- ' + mdLink(t)).join('\n'))
+        say('copied ' + n + (n === 1 ? ' link' : ' links'))
+      }),
+      item('text file (.md)', () => exportTabs('md')),
+      item('bookmarks file (.html)', () => exportTabs('html')),
+      item('spreadsheet (.csv)', () => exportTabs('csv'))
+    )
+    if (skipped) rows.push(el('div', 'tiphint', 'leaves out ' + skipped + (skipped === 1 ? ' browser page' : ' browser pages')))
+  }
+  rows.push(el('hr'), item('import links…', pickLinks))
+  openUnder('moving', button, rows)
+}
+
+// importing: links from a file go on the shelf, so nothing opens until you say so.
+// reads what exporting makes, bookmarks from any browser, and any text with links in it
+const pickLinks = () => pickFile('.md,.txt,.html,.htm,.csv,.json,text/*', importLinks)
+
+function readPage(text) {
+  return [...new DOMParser().parseFromString(text, 'text/html').querySelectorAll('a[href]')]
+    .map((a) => ({ url: a.getAttribute('href'), title: a.textContent, tags: (a.getAttribute('tags') || '').split(',') }))
+}
+
+function readSheet(text) {
+  const first = text.split(/\r?\n/, 1)[0]
+  const comma = [',', ';', '\t'].sort((a, b) => first.split(b).length - first.split(a).length)[0]
+  const rows = [[]]
+  let cell = '', quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quoted) {
+      if (c !== '"') cell += c
+      else if (text[i + 1] === '"') { cell += c; i++ }
+      else quoted = false
+    } else if (c === '"' && !cell) quoted = true
+    else if (c === comma) { rows.at(-1).push(cell); cell = '' }
+    else if (c === '\n') { rows.at(-1).push(cell.replace(/\r$/, '')); cell = ''; rows.push([]) }
+    else cell += c
+  }
+  rows.at(-1).push(cell)
+  const names = rows[0].map((x) => x.trim().toLowerCase())
+  const col = (...any) => names.findIndex((x) => any.includes(x))
+  const url = col('address', 'url', 'link'), title = col('title', 'name'), tag = col('tags')
+  return rows.map((r) => {
+    const u = url >= 0 ? r[url] : r.find((x) => /^https?:/.test(x.trim()))
+    const t = title >= 0 ? r[title] : r.find((x) => x && x !== u)
+    return { url: u, title: (t || '').replace(/^'(?=[=+\-@])/, ''), tags: tag >= 0 && r[tag] ? r[tag].split(/[\s,]+/) : [] }
+  })
+}
+
+function readText(text) {
+  const out = []
+  for (const row of text.split(/\r?\n/)) {
+    const links = [...row.matchAll(/(?<!!)\[((?:\\.|[^[\]\\])*)\]\((?:<([^<>]*)>|([^\s()<>]*(?:\([^\s()]*\)[^\s()<>]*)*))[^()]*\)/g)]
+    if (links.length) {
+      // tags come after the link
+      const last = links.at(-1)
+      const after = row.slice(last.index + last[0].length).match(/(?<=^|\s)#[\p{L}\p{N}_-]+/gu) || []
+      for (const m of links) out.push({ url: m[2] || m[3], title: m[1].replace(/\\([\\[\]])/g, '$1'), tags: m === last ? after : [] })
+      continue
+    }
+    // plain addresses, or "address | title" like onetab writes
+    for (const m of row.matchAll(/https?:\/\/[^\s<>"]+/g)) {
+      const rest = row.slice(m.index + m[0].length).match(/^ \| (.+)$/)
+      out.push({ url: m[0].replace(/[.,;:!?'\]]+$/, ''), title: rest ? rest[1] : '', tags: [] })
+    }
+  }
+  return out
+}
+
+async function importLinks(file) {
+  if (file.size > 20e6) return say('that file is too big to import')
+  const text = (await file.text().catch(() => '')).replace(/^\ufeff/, '')
+  const kind = (file.name.match(/\.([a-z]+)$/i) || ['', ''])[1].toLowerCase()
+  // one of our own backups knows what to do with itself
+  if (kind === 'json') return loadBackup(file)
+  const found = kind === 'csv' ? readSheet(text) : /^html?$/.test(kind) || /^\s*<!doctype/i.test(text) ? readPage(text) : readText(text)
+
+  const seen = new Set()
+  const links = []
+  for (const x of found) {
+    const url = plainUrl((x.url || '').trim())
+    if (!reopenable({ url }) || seen.has(url)) continue
+    seen.add(url)
+    links.push({ url, title: flat(x.title).slice(0, 500), tags: [...new Set((x.tags || []).map(cleanTag).filter(Boolean))] })
+  }
+  if (!links.length) return say("couldn't find any links in that file")
+
+  const name = clip(flat(file.name.replace(/\.[a-z]+$/i, '')) || 'imported', 60)
+  const old = shelves.find((x) => sameShelf(x, name, null))
+  const shelf = old ? { ...old, items: [...old.items] } : { id: Date.now().toString(36) + '-in', name, items: [] }
+  shelf.at = Date.now()
+  const have = new Set(shelf.items.map((x) => x.url))
+  const added = links.filter((x) => !have.has(x.url))
+  shelf.items.push(...added.map(({ url, title }) => ({ url, title, fav: '' })))
+  const nextTags = { ...tags }
+  const tagged = []
+  for (const x of links) {
+    const key = keyOf(x.url)
+    const fresh = x.tags.filter((tag) => !(nextTags[key] || []).includes(tag))
+    if (!fresh.length) continue
+    nextTags[key] = [...(nextTags[key] || []), ...fresh].sort()
+    tagged.push([key, fresh])
+  }
+  if (!added.length && !tagged.length) return say('everything in that file is already on the shelf')
+  const nextShelves = [shelf, ...shelves.filter((x) => x !== old)]
+  try {
+    await save({ tags: nextTags, shelves: nextShelves })
+  } catch (err) {
+    return say("couldn't save those links, so nothing changed")
+  }
+  tags = nextTags
+  shelves = nextShelves
+  setShelfCount()
+  $('q').value = query = ''
+  setView('shelf')
+  later()
+  say('put ' + added.length + (added.length === 1 ? ' link' : ' links') + ' on the shelf', () => {
+    for (const [key, fresh] of tagged) {
+      const left = (tags[key] || []).filter((tag) => !fresh.includes(tag))
+      if (left.length) tags[key] = left
+      else delete tags[key]
+    }
+    if (tagged.length) saveTags()
+    takeOff(shelf.id, added.map((x) => x.url))
+    later()
+  })
 }
 
 // putting tabs away closes them onto a shelf, to open again later.
@@ -1492,6 +1708,12 @@ function showPick(key, button) {
   })
   // a way in before the first tag exists
   if (key === 'filter' && !allTags().length) parts.push(el('hr'), el('div', 'tiphint', 'right-click a tab to tag it'))
+  openUnder(key, button, parts)
+}
+
+// open the menu right under a button in the sentence
+function openUnder(key, button, parts) {
+  closeMenu()
   menuFrom = button
   openPick = key
   button.setAttribute('aria-expanded', true)
@@ -1575,6 +1797,14 @@ function drawTagbar() {
   if (found.length && !asking) box.prepend(tagThese(found))
   const end = el('span', 'end')
   end.append(countsBox)
+  if (!shelf) {
+    const b = el('button', 'pick off', 'import / export')
+    b.dataset.key = 'pick-moving'
+    b.setAttribute('aria-haspopup', 'menu')
+    b.setAttribute('aria-expanded', openPick === 'moving')
+    b.onclick = () => (openPick === 'moving' ? leaveMenu() : showMoving(b))
+    end.append(b)
+  }
   if (box.children.length) end.append(box)
   countsBox.hidden = shelf
   box.hidden = shelf
@@ -1990,11 +2220,13 @@ function workspaces() {
   return inner
 }
 
+// biggest first
+const byHost = () => shown.slice().sort((a, b) => b.tabs.length - a.tabs.length || a.host.localeCompare(b.host))
+
 function grouped() {
   if (bySpace()) return workspaces()
   const inner = el('div', 'inner')
-  const groups = shown.slice().sort((a, b) => b.tabs.length - a.tabs.length || a.host.localeCompare(b.host))
-  for (const g of groups) {
+  for (const g of byHost()) {
     const tabs = g.tabs.filter((t) => !query || haystack(t).includes(query))
     if (!tabs.length) continue
     const group = el('div', 'group')
@@ -2020,8 +2252,7 @@ function grouped() {
 }
 
 // the timeline: the same tabs by when you last looked at them, newest first
-function timeline() {
-  const inner = el('div', 'inner')
+function timeBuckets() {
   const midnight = new Date().setHours(0, 0, 0, 0)
   const when = (t) => {
     if (t.active || !t.lastAccessed) return 'open now'
@@ -2036,9 +2267,12 @@ function timeline() {
   const tabs = inView.filter((t) => !query || haystack(t).includes(query)).sort((a, b) => b.active - a.active || (b.lastAccessed || 0) - (a.lastAccessed || 0))
   const buckets = {}
   for (const t of tabs) (buckets[when(t)] = buckets[when(t)] || []).push(t)
-  for (const name of order) {
-    const list = buckets[name]
-    if (!list) continue
+  return order.filter((name) => buckets[name]).map((name) => [name, buckets[name]])
+}
+
+function timeline() {
+  const inner = el('div', 'inner')
+  for (const [name, list] of timeBuckets()) {
     const group = el('div', 'group')
     group.append(groupHead(name, list.length + (list.length === 1 ? ' tab' : ' tabs')))
     for (const t of list) group.append(rowFor(t, site(t.url)))
@@ -2057,7 +2291,9 @@ function shelfView() {
   out.onclick = saveBackup
   const back = el('button', '', 'load a backup')
   back.onclick = pickBackup
-  backup.append(out, back)
+  const links = el('button', '', 'import links')
+  links.onclick = pickLinks
+  backup.append(links, out, back)
   inner.append(backup)
   const day = (at) => {
     const d = Math.floor((Date.now() - at) / DAY)
@@ -2086,7 +2322,9 @@ function shelfView() {
       open.onclick = async () => {
         open.disabled = true
         const opened = []
-        for (const x of shelf.items) if (await reopen(x, shelf, false)) opened.push(x.url)
+        // a big shelf opens asleep, and each page loads when you go to it
+        const asleep = shelf.items.length > 10
+        for (const x of shelf.items) if (await reopen(x, shelf, false, asleep)) opened.push(x.url)
         takeOff(shelf.id, opened)
       }
       const drop = el('button', '', 'let go')

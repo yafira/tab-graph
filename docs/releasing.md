@@ -28,6 +28,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] put a tab away, open the shelf, open it again
 - [ ] put a website away, then let it go from the shelf
 - [ ] save a backup, let a shelf go, then load the backup
+- [ ] export a text file, a bookmarks file and a spreadsheet, then import each one
 - [ ] open the timeline and check today and older tabs land in the right place
 - [ ] press the arrow keys on the graph, then enter
 - [ ] turn on sleep tabs after a week (it checks once an hour)

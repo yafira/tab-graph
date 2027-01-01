@@ -59,13 +59,19 @@ after you close tabs or put them away, a note at the bottom offers **undo** for 
 
 putting tabs away closes them onto the **shelf**, so you can open them again later. right-click a tab, a website or a trail and choose **put away**, or pick a filter and press **put away these N**. each shelf is named after what went on it, and putting more away under the same name adds to it.
 
-on the shelf, click a tab to open it again (it comes off the shelf), **open all** to bring a whole shelf back, or **let go** to forget it. pinned tabs are never put away.
+on the shelf, click a tab to open it again (it comes off the shelf), **open all** to bring a whole shelf back (more than 10 open asleep, and load when you go to them), or **let go** to forget it. pinned tabs are never put away.
 
 ## pinned tabs into bookmarks
 
 change **unpinned** to **pinned** and press **turn these N into bookmarks**. they go in your other bookmarks, in a **looseleaf** folder. in the zen build there's a folder for each workspace, and zen's folders stay folders inside it. essentials are left alone, and pages already bookmarked there aren't saved twice.
 
 once they're saved you can close the pinned tabs or keep them. to do one workspace at a time, pick **this workspace** first.
+
+## import and export
+
+press **import / export** under the header. exporting saves whatever you're looking at, in the same sections, so change the sentence or search first if you only want some of it. you can **copy links**, or save a text file (`.md`), a bookmarks file any browser can open (`.html`), or a spreadsheet (`.csv`). tags come along.
+
+importing reads any of those, bookmarks from another browser, a onetab list, or any text file with links in it. the links go on the **shelf**, named after the file, so nothing opens until you pick it.
 
 ## backup
 

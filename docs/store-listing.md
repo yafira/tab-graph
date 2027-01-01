@@ -30,6 +30,7 @@ your window sits in the middle. every website you have a few tabs open on become
 - find tabs you haven't opened in a week or a month, and close them in one go
 - put tabs away on a shelf to open again later
 - turn pinned tabs into bookmarks, then close them if you like
+- export your tabs as links, bookmarks or a spreadsheet, and import links from a file
 - save your tags and shelf to a file, and load them back
 - put tabs you haven't opened in a week to sleep, automatically
 - point at a tab to light up the trail it came from, and copy that trail as a list of links
