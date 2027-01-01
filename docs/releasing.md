@@ -25,6 +25,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] change by site to by tag, then back
 - [ ] point at a tab that was opened from another and check the trail lights up, then copy it and paste it somewhere
 - [ ] close a whole website, then press undo
+- [ ] close 5 or more tabs at once, wait for the note to go, then open them again from the shelf
 - [ ] put a tab away, open the shelf, open it again
 - [ ] put a website away, then let it go from the shelf
 - [ ] save a backup, let a shelf go, then load the backup

@@ -55,6 +55,8 @@ both ask "sure?" first, and never close a pinned tab or the one you're on. on th
 
 after you close tabs or put them away, a note at the bottom offers **undo** for ten seconds. it brings back all of them, however many there were.
 
+if you close 5 or more at once, they're also kept on the shelf as **just closed**, so you can still get them back after the note is gone. the next big close takes their place. extra copies of a page aren't kept, and neither are tabs you just bookmarked.
+
 ## putting away
 
 putting tabs away closes them onto the **shelf**, so you can open them again later. right-click a tab, a website or a trail and choose **put away**, or pick a filter and press **put away these N**. each shelf is named after what went on it, and putting more away under the same name adds to it.
@@ -143,7 +145,7 @@ it uses zen's own workspace code, which can change with any update. it was teste
 
 ## privacy
 
-it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs and undo), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). it asks for `bookmarks` only if you turn pinned tabs into bookmarks. nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away), and which views you picked, all inside your browser. a backup is only made when you ask for one.
+it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs and undo), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). it asks for `bookmarks` only if you turn pinned tabs into bookmarks. nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away or import, and the last big batch you closed), and which views you picked, all inside your browser. a backup is only made when you ask for one.
 
 ## files
 

@@ -1018,10 +1018,49 @@ async function shut(tabs) {
   return tabs.filter((t) => closed.has(t.id))
 }
 
-// close tabs and offer to bring them back
-async function closeTabs(tabs) {
+// the last big close is also kept on the shelf, for when undo has already gone.
+// the next big one takes its place
+const MANY = 5
+const keptOn = () => shelves.filter((x) => x.closed)
+async function keepClosed(tabs) {
+  const made = new Map()
+  for (const t of tabs.filter(reopenable)) {
+    const space = spaces.find((s) => s.id === t.space) || null
+    if (!made.has(space)) {
+      const shelf = { id: Date.now().toString(36) + '-c' + made.size, name: 'just closed', closed: true, at: Date.now(), items: [] }
+      if (space) shelf.space = { id: space.id, name: space.name }
+      made.set(space, shelf)
+    }
+    const { items } = made.get(space)
+    if (!items.some((x) => x.url === t.url)) items.push(shelfItem(t))
+  }
+  if (!made.size) return false
+  const next = [...made.values(), ...shelves.filter((x) => !x.closed)]
+  try {
+    await save({ shelves: next })
+  } catch (err) {
+    return false
+  }
+  shelves = next
+  return true
+}
+
+// close tabs and offer to bring them back. spare is off when they're already safe somewhere else
+async function closeTabs(tabs, spare = true) {
+  // on the shelf first, so nothing's lost if the browser quits halfway
+  const kept = spare && tabs.length >= MANY && await keepClosed(tabs)
   const gone = await shut(tabs)
-  if (gone.length) say('closed ' + many(gone.length), () => bringBack(gone))
+  if (kept) {
+    // anything that didn't close doesn't belong there
+    const stayed = tabs.filter((t) => !gone.includes(t)).map((t) => t.url)
+    for (const x of keptOn()) takeOff(x.id, stayed)
+    setShelfCount()
+  }
+  if (!gone.length) return
+  say('closed ' + many(gone.length) + (kept ? '. they\'re on the shelf too' : ''), async () => {
+    const back = await bringBack(gone)
+    if (kept) for (const x of keptOn()) takeOff(x.id, back)
+  })
 }
 
 // bring closed tabs back. the browser remembers the last 25 or so with their history and place,
@@ -1165,7 +1204,7 @@ function bookedBar(box) {
   box.append(el('span', 'q', said + '.'))
   if (tabs.length) {
     const yes = el('button', 'do', 'close the ' + many(tabs.length).replace(' tab', ' pinned tab'))
-    yes.onclick = () => { booked = null; act(() => closeTabs(tabs)) }
+    yes.onclick = () => { booked = null; act(() => closeTabs(tabs, false)) }
     box.append(yes)
   }
   const no = el('button', 'do', tabs.length ? 'keep them' : 'ok')
@@ -1460,6 +1499,9 @@ async function importLinks(file) {
 // a shelf is named after what went on it, and putting more away under that name adds to it.
 // each workspace has shelves of its own
 const reopenable = (t) => /^(https?|ftp):/.test(t.url || '')
+function shelfItem(t) {
+  return { url: t.url, title: t.title || '', fav: t.favIconUrl && /^https?:/.test(t.favIconUrl) ? t.favIconUrl : '' }
+}
 async function putAway(tabs, name) {
   tabs = tabs.filter((t) => !t.pinned && t.id !== selfId && reopenable(t))
   if (!tabs.length) return
@@ -1479,8 +1521,7 @@ async function putAway(tabs, name) {
     }
     if (shelf.items.some((x) => x.url === t.url)) continue
     added.push({ id: shelf.id, url: t.url })
-    const fav = t.favIconUrl && /^https?:/.test(t.favIconUrl) ? t.favIconUrl : ''
-    shelf.items.push({ url: t.url, title: t.title || '', fav })
+    shelf.items.push(shelfItem(t))
   }
   next = [...filled.values(), ...next]
   // the tabs only close once the shelf is saved. if saving fails, nothing closes
@@ -1786,7 +1827,7 @@ function drawTagbar() {
       const no = el('button', 'do', 'no')
       yes.onclick = () => {
         asking = false
-        act(() => closeTabs(doomed))
+        act(() => closeTabs(doomed, tagFilter !== DUPES))
       }
       no.onclick = () => { asking = false; drawTagbar() }
       box.append(el('span', 'q', 'sure?'), yes, no)
