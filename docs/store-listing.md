@@ -73,7 +73,13 @@ mit
 
 ## screenshots
 
-`docs/graph.png` and `docs/list.png`. both are 1.6:1, which the store asks for
+all 1.6:1, which the store asks for. in this order, with these captions:
+
+1. `docs/graph.png`: your open tabs as a graph
+2. `docs/list.png`: the same tabs as a list
+3. `docs/pastel.png`: light, with a pastel colour for each website
+4. `docs/timeline.png`: tabs by when you last opened them
+5. `docs/shelf.png`: tabs you put away for later
 
 ## notes for the reviewer
 
