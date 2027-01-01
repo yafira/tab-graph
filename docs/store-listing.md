@@ -21,7 +21,7 @@ your window sits in the middle. every website you have a few tabs open on become
 - click a tab to go to it
 - right-click a tab to reload, duplicate, pin, mute, move it to a new window, copy its link, put it to sleep or close it
 - right-click a website to do any of that to all its tabs at once
-- undo after closing tabs or putting them away
+- undo after closing tabs or putting them away. big batches you close are kept on the shelf too
 - reopen the last tab you closed
 - press / to search, and enter to go to the first match
 - tag tabs, then filter to one tag, or to the untagged ones still waiting to be sorted
@@ -39,9 +39,15 @@ prefer rows? switch to the list for the same tabs grouped by website, or the tim
 
 it's drawn like e-ink, in light or dark, with an optional pastel mode that gives every website its own soft colour.
 
-**made for zen, works in firefox.** in zen, extensions can only see the workspace you're in, so looseleaf shows that one.
+**works in firefox and zen.** in zen, extensions from this store can only see the workspace you're in, so looseleaf shows that one. there's a separate build for zen that sees all your workspaces and lets you drag tabs between them. you'll find it on the homepage.
 
 **private.** it reads tab titles and addresses to draw the graph, keeps your tags and shelf in your browser, and nothing leaves it.
+
+**what it asks for, and why**
+
+- access browser tabs: to read their titles and addresses, and to switch to, move and close them
+- access recently closed tabs: for undo and reopening the last tab you closed
+- read and modify bookmarks: only asked the first time you turn pinned tabs into bookmarks. you can say no and everything else still works
 
 ## categories
 
