@@ -2,6 +2,8 @@
 // a node for every tab, and a dashed line from a tab to the tab it was opened from
 
 const api = typeof browser !== 'undefined' ? browser : chrome
+// edge, brave and the rest count as chrome here
+const inChrome = location.protocol === 'chrome-extension:'
 const $ = (id) => document.getElementById(id)
 const canvas = $('canvas')
 const ctx = canvas.getContext('2d')
@@ -205,6 +207,7 @@ function site(url) {
     const u = new URL(url)
     if (u.protocol === 'http:' || u.protocol === 'https:') return u.hostname.replace(/^www\./, '')
     if (u.protocol === 'about:') return u.pathname === 'blank' || u.pathname === 'newtab' || u.pathname === 'home' ? 'new tab' : 'about'
+    if (u.hostname === 'newtab' || u.hostname === 'new-tab-page') return 'new tab'
     return u.protocol.replace(':', '')
   } catch (err) {
     return 'new tab'
@@ -1063,6 +1066,36 @@ async function closeTabs(tabs, spare = true) {
   })
 }
 
+// chrome only puts tabs to sleep one at a time
+const sleepTabs = (tabs) => Promise.all(tabs.map((t) => api.tabs.discard(t.id).catch(() => {})))
+
+// open a tab that's already asleep, so opening hundreds doesn't load them all at once.
+// chrome can't make one, so there each tab loads, a few at a time, and then goes to sleep
+const AT_ONCE = 5
+const loading = new Set()
+async function openAsleep(made, title) {
+  if (!inChrome) return api.tabs.create({ ...made, discarded: true, title })
+  while (loading.size >= AT_ONCE) await Promise.race(loading)
+  const tab = await api.tabs.create(made)
+  const nap = napWhenLoaded(tab.id).catch(() => {}).then(() => loading.delete(nap))
+  loading.add(nap)
+  return tab
+}
+async function napWhenLoaded(id) {
+  const until = Date.now() + 10000
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+  let t = await api.tabs.get(id)
+  while (t.status !== 'complete' && Date.now() < until) {
+    await wait(200)
+    t = await api.tabs.get(id)
+  }
+  // a moment more for its icon
+  await wait(300)
+  t = await api.tabs.get(id)
+  // one that never got anywhere has no address yet, and would wake up blank
+  if (!t.active && t.url && t.url !== 'about:blank') await api.tabs.discard(id)
+}
+
 // bring closed tabs back. the browser remembers the last 25 or so with their history and place,
 // anything older is opened again from its address. returns the addresses that came back
 async function bringBack(tabs) {
@@ -1100,10 +1133,8 @@ async function bringBack(tabs) {
   for (const t of left.slice().sort((a, b) => a.index - b.index)) {
     const made = { url: t.url, active: false }
     if (open.has(t.windowId)) { made.windowId = t.windowId; made.index = t.index }
-    // they come back asleep, so bringing back hundreds doesn't load them all at once
-    const asleep = { ...made, discarded: true, title: t.title || t.url }
     // a place that no longer exists shouldn't stop the tab from opening
-    const tab = await api.tabs.create(asleep).catch(() => api.tabs.create(made)).catch(() => api.tabs.create({ url: t.url, active: false })).catch(() => null)
+    const tab = await openAsleep(made, t.title || t.url).catch(() => api.tabs.create(made)).catch(() => api.tabs.create({ url: t.url, active: false })).catch(() => null)
     if (tab) await settleIn(tab, take(t.url))
   }
   // stay on the page you were on
@@ -1123,8 +1154,8 @@ const sameShelf = (x, name, space) => x.name === name && (x.space ? x.space.id :
 // open a page from a shelf, back in its workspace. says whether it opened
 async function reopen(x, shelf, show, asleep) {
   const space = spaceOf(shelf)
-  const how = asleep ? { active: false, discarded: true, title: x.title || x.url } : { active: show && !space }
-  const tab = await api.tabs.create({ url: x.url, ...how }).catch(() => null)
+  const made = { url: x.url, active: !asleep && show && !space }
+  const tab = await (asleep ? openAsleep(made, x.title || x.url) : api.tabs.create(made)).catch(() => null)
   if (tab && space) {
     await zen.moveTo(tab.id, space.id).catch(() => {})
     if (show) await zen.goTo(tab.id).catch(() => {})
@@ -1149,6 +1180,14 @@ let booked = null
 const bookable = (t) => t.pinned && t.space !== 'essentials' && reopenable(t)
 const plainUrl = (url) => { try { return new URL(url).href } catch (err) { return url } }
 
+// the other bookmarks folder. chrome has two of them when you're signed in, so use the one that syncs
+async function otherBookmarks() {
+  if (!inChrome) return 'unfiled_____'
+  const all = (await api.bookmarks.getTree())[0].children
+  const other = all.filter((x) => x.folderType === 'other')
+  return (other.find((x) => x.syncing) || other[0] || all.find((x) => x.id === '2') || all[0]).id
+}
+
 async function makeBookmarks(tabs) {
   // asks the first time only. it has to come straight from the click
   const ok = await api.permissions.request({ permissions: ['bookmarks'] }).catch(() => false)
@@ -1162,13 +1201,13 @@ async function makeBookmarks(tabs) {
     const folder = async (parentId, title) => {
       const key = parentId + ' ' + title
       if (!folders.has(key)) {
-        const there = (await api.bookmarks.getChildren(parentId)).find((x) => x.type === 'folder' && x.title === title)
+        const there = (await api.bookmarks.getChildren(parentId)).find((x) => !x.url && x.type !== 'separator' && x.title === title)
         folders.set(key, (there || await api.bookmarks.create({ parentId, title })).id)
       }
       return folders.get(key)
     }
     const urlsIn = async (id) => new Set((await api.bookmarks.getChildren(id)).filter((x) => x.url).map((x) => plainUrl(x.url)))
-    const root = await folder('unfiled_____', 'looseleaf')
+    const root = await folder(await otherBookmarks(), 'looseleaf')
     const have = new Map()
     const home = new Map()
     let made = 0
@@ -1562,7 +1601,7 @@ function openMenu(node, px, py) {
       ...(movable(t) && spaces.length > 1 ? [keep('move to a workspace…', () => spacePicker([t]))] : []),
       item('copy link', () => navigator.clipboard.writeText(t.url || ''))
     )
-    if (!t.active && !t.discarded) parts.push(item('put to sleep', () => api.tabs.discard(t.id)))
+    if (!t.active && !t.discarded) parts.push(item('put to sleep', () => sleepTabs([t])))
     parts.push(keep('tag…', () => tagEditor([t], t.title || node.host)))
     const steps = trail(t)
     if (steps.length > 1) {
@@ -1583,7 +1622,7 @@ function openMenu(node, px, py) {
     parts.push(
       head(node.label + ' · ' + ids.length + ' tabs'),
       item('reload all ' + ids.length, () => Promise.all(ids.map((id) => api.tabs.reload(id)))),
-      item('put all to sleep', () => api.tabs.discard(tabs.filter((t) => !t.active).map((t) => t.id))),
+      item('put all to sleep', () => sleepTabs(tabs.filter((t) => !t.active))),
       keep('tag all ' + ids.length + '…', () => tagEditor(tabs, node.label + ' · ' + ids.length + ' tabs')),
       item('move all to a new window', async () => {
         const win = await api.windows.create({ tabId: ids[0] })
@@ -1605,6 +1644,7 @@ function openMenu(node, px, py) {
     }))
     parts.push(rule(), item('save a backup', saveBackup), item('load a backup…', pickBackup))
     if (api.sidebarAction && !side) parts.push(item('open in the sidebar', () => api.sidebarAction.open()))
+    if (api.sidePanel && !side) parts.push(item('open in the side panel', async () => api.sidePanel.open({ windowId: (await api.tabs.getCurrent()).windowId })))
   }
   if (!menu.contains(document.activeElement)) menuFrom = document.activeElement
   menu.replaceChildren(...parts)
@@ -2326,6 +2366,8 @@ function timeline() {
 }
 
 // the shelf: everything put away, newest first. open one, open them all, or let it go
+// shelves being opened right now, so a second press can't open them twice
+const opening = new Set()
 let letting = null
 function shelfView() {
   const inner = el('div', 'inner')
@@ -2361,13 +2403,16 @@ function shelfView() {
       no.onclick = () => { letting = null; drawList() }
       head.append(el('span', 'q', 'sure?'), yes, no)
     } else {
-      const open = el('button', '', 'open all')
+      const open = el('button', '', opening.has(shelf.id) ? 'opening…' : 'open all')
+      open.disabled = opening.has(shelf.id)
       open.onclick = async () => {
+        opening.add(shelf.id)
         open.disabled = true
         const opened = []
         // a big shelf opens asleep, and each page loads when you go to it
         const asleep = shelf.items.length > 10
         for (const x of shelf.items) if (await reopen(x, shelf, false, asleep)) opened.push(x.url)
+        opening.delete(shelf.id)
         takeOff(shelf.id, opened)
       }
       const drop = el('button', '', 'let go')
@@ -2497,9 +2542,9 @@ let first = true
 let timer = 0
 
 // loose tabs (unpinned, on the page) are the everyday ones: not pinned (zen's essentials and folders are pinned)
-// and not in a tab group, which is how firefox describes folders
+// and not in a tab group, which is how firefox describes folders. chrome's groups are just tabs, so they stay
 const NO_GROUP = -1
-const loose = (t) => !t.pinned && (t.groupId == null || t.groupId === NO_GROUP)
+const loose = (t) => !t.pinned && (inChrome || t.groupId == null || t.groupId === NO_GROUP)
 let scope = 'loose'
 let scopeCounts = {}
 // what to say when there's nothing to show
