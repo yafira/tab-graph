@@ -34,6 +34,7 @@ with the extension loaded, run through these with a handful of real tabs open:
 - [ ] press the arrow keys on the graph, then enter
 - [ ] turn on sleep tabs after a week (it checks once an hour)
 - [ ] open it in the sidebar
+- [ ] in the chrome build, open it in the side panel, then open a shelf with more than 10 tabs and check they go to sleep
 
 if something breaks, click "inspect" next to looseleaf on the `about:debugging` page and look at the console for errors.
 
@@ -54,6 +55,12 @@ addons.mozilla.org doesn't take it, so it goes on github.
 3. make a new tag, `v1.0.1`, and call the release "looseleaf 1.0.1"
 4. attach the zip, and link to the install steps in the [readme](../README.md#zen-workspaces)
 5. publish it, then install it from there once to check it works
+
+### the chrome build
+
+1. `npm run build:chrome` makes `web-ext-artifacts/looseleaf_for_chrome-1.0.1.zip`
+2. to test it first, load `build/chrome` from `chrome://extensions`
+3. upload the zip at https://chrome.google.com/webstore/devconsole and fill in the listing from [`chrome-listing.md`](chrome-listing.md)
 
 for the next version, change the number in `manifest.json` and `package.json`, and in the zip names here and in the readme.
 

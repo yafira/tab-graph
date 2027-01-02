@@ -1,6 +1,6 @@
 # looseleaf
 
-see your open tabs as a graph, then tidy them from there. a firefox and zen extension.
+see your open tabs as a graph, then tidy them from there. an extension for firefox, zen and chrome.
 
 ![32 tabs drawn as a graph, gathered around the websites they're on](docs/graph.png)
 
@@ -9,7 +9,7 @@ see your open tabs as a graph, then tidy them from there. a firefox and zen exte
 - **tidy**: close duplicates and forgotten tabs, or put them away on a shelf for later. there's undo
 - **private**: nothing leaves your browser
 
-[install it](#install) · [zen workspaces](#zen-workspaces) · [controls](#controls)
+[install it](#install) · [chrome](#chrome) · [zen workspaces](#zen-workspaces) · [controls](#controls)
 
 ## what it shows
 
@@ -89,7 +89,7 @@ right-click empty space on the graph and turn on **sleep tabs after a week**. on
 
 ## sidebar
 
-right-click empty space and choose **open in the sidebar** to keep looseleaf next to the page you're on. in firefox it's also under view › sidebar. zen handles extension sidebars its own way, so it may not show up there.
+right-click empty space and choose **open in the sidebar** to keep looseleaf next to the page you're on. chrome calls it the **side panel**. in firefox it's also under view › sidebar. zen handles extension sidebars its own way, so it may not show up there.
 
 ## controls
 
@@ -115,6 +115,19 @@ it isn't on addons.mozilla.org yet. to try it with your own tabs:
 4. press **option+shift+g** (alt+shift+g on windows and linux) to open it. there's also a toolbar button, though zen sometimes hides it. you can change the shortcut in `about:addons`, under the gear menu, "manage extension shortcuts"
 
 a temporary add-on goes away when the browser restarts. your tags and shelf usually stay, but save a backup first to be safe.
+
+## chrome
+
+it isn't in the chrome web store yet. to try it with your own tabs:
+
+1. download or clone this repo, then run `npm install` and `npm run build:chrome`
+2. go to `chrome://extensions` and turn on **developer mode**, in the top right
+3. click **load unpacked** and pick the `build/chrome` folder
+4. press **option+shift+g** (alt+shift+g on windows and linux) to open it, or pin its button from the puzzle piece menu
+
+it stays there after you quit, as long as you keep that folder. it needs chrome 121 or newer.
+
+it does everything the regular firefox one does. chrome can't open a tab already asleep though, so when you open a big shelf or undo a big close, the tabs load a few at a time and then go to sleep.
 
 ## zen workspaces
 
@@ -152,20 +165,22 @@ it uses zen's own workspace code, which can change with any update. it was teste
 - dragging tabs around only works in the zen build, in the list by workspace
 - the shelf only knows the workspace of tabs you put away from the zen build. anything else opens in the one you're in
 - private windows: it's switched off there, so nothing from them gets saved to your tags or shelf
-- chrome: it's firefox-only for now
+- chrome tab groups: grouped tabs show up like any others, but you can't see or change their groups here
 
 ## privacy
 
-it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs and undo), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). it asks for `bookmarks` only if you turn pinned tabs into bookmarks. nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away or import, and the last big batch you closed), and which views you picked, all inside your browser. a backup is only made when you ask for one.
+it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen closed tabs and undo), `storage` (to keep your tags and shelf) and `alarms` (to check for sleepy tabs once an hour). the chrome one also asks for `sidePanel` (to open beside your pages). it asks for `bookmarks` only if you turn pinned tabs into bookmarks. nothing is sent anywhere. it stores your tags, your shelf (the titles and addresses of tabs you put away or import, and the last big batch you closed), and which views you picked, all inside your browser. a backup is only made when you ask for one. there's more in the [privacy policy](docs/privacy.md).
 
 ## files
 
 - `manifest.json` the extension's setup
 - `icons/` the toolbar and store icons, made from `icon.svg`
 - `zen/` what the zen build adds: `spaces.js` reads workspaces, `schema.json` describes it, `build.mjs` puts it together in `build/zen`
+- `chrome/` makes the chrome build: `build.mjs` copies the same files into `build/chrome`, with a manifest chrome understands
 - `package.json` scripts for running, checking and packaging it with web-ext
 - `docs/releasing.md` how to test it and publish it
-- `docs/store-listing.md` the text for addons.mozilla.org
+- `docs/store-listing.md` the text for addons.mozilla.org, and `docs/chrome-listing.md` for the chrome web store
+- `docs/privacy.md` the privacy policy
 - `background.js` the toolbar button, and sleeping old tabs
 - `graph.html`, `graph.css`, `graph.js` the page, with the graph, list, timeline and shelf. the sidebar uses it too
 - `fonts/` departure mono by helena zhang, under the sil open font license (`fonts/OFL.txt`)
