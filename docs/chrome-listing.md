@@ -77,7 +77,6 @@ english
 
 - store icon: `icons/icon-128.png`
 - screenshots: `graph`, `list`, `pastel`, `timeline` and `shelf` from this folder, made 1280 by 800
-- small promo tile: `small-tile.png`, 440 by 280
 
 ## links
 
