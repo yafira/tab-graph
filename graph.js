@@ -2261,7 +2261,8 @@ function groupHead(name, count, hue, fav, place) {
     head.append(el('span', 'noicon'))
   }
   const title = el('span', 'name', name)
-  if (place) title.append(el('span', 'place', ' · ' + place))
+  // on a card the place gets its own line
+  if (place) title.append(el('span', 'place', view === 'library' ? place : ' · ' + place))
   head.append(title, el('span', 'n', count))
   return head
 }
@@ -2273,7 +2274,21 @@ function drawList() {
   const inner = view === 'time' ? timeline() : view === 'shelf' ? shelfView() : grouped()
   const top = list.scrollTop
   keepPlace(list, () => list.replaceChildren(inner), (all, i) => all[Math.min(i, all.length - 1)])
+  pack()
   list.scrollTop = top
+}
+
+// cards slide up into the space above them, instead of waiting for the tallest one in their row.
+// each takes up as many thin 6px rows as it's tall, plus the gap after it
+function pack() {
+  if (view !== 'library') return
+  const cards = [...list.querySelectorAll('.cards > *')]
+  for (const c of cards) c.style.minHeight = ''
+  const rows = cards.map((c) => Math.ceil((c.offsetHeight + 18) / 6))
+  cards.forEach((c, i) => {
+    c.style.gridRowEnd = 'span ' + rows[i]
+    c.style.minHeight = rows[i] * 6 - 18 + 'px'
+  })
 }
 
 const cardsOrList = () => view === 'list' || view === 'library'
@@ -2671,7 +2686,13 @@ async function start() {
   setLook(...savedLook())
   new ResizeObserver(resize).observe(canvas)
   addEventListener('resize', fitBar)
-  document.fonts.ready.then(fitBar)
+  document.fonts.ready.then(() => { fitBar(); pack() })
+  let wide = 0
+  new ResizeObserver(() => {
+    if (list.clientWidth === wide) return
+    wide = list.clientWidth
+    pack()
+  }).observe(list)
   darkOutside.addEventListener('change', () => setLook(...savedLook()))
   // the sidebar has no light and dark buttons, so it follows the ones in the tab
   addEventListener('storage', (e) => {
