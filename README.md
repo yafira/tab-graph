@@ -22,7 +22,7 @@ see your open tabs as a graph, then tidy them from there. an extension for firef
 - the tab showing in its window has a ring, and sleeping tabs are hollow
 - it updates as tabs open, close and move
 
-switch to **list** in the header for the same tabs as rows, grouped by website, biggest groups first. **timeline** shows them by when you last opened them: today, yesterday, this week and so on. **shelf** is where tabs you put away wait.
+switch to **list** in the header for the same tabs as rows, grouped by website, biggest groups first. **library** turns those groups into cards, side by side, so you can see more of them at once. a big card shows its first 8 tabs until you press **more**, and websites with a single tab share a card at the end. **timeline** shows tabs by when you last opened them: today, yesterday, this week and so on. **shelf** is where tabs you put away wait.
 
 under the header, one sentence says what you're looking at. press a boxed word to change it:
 
@@ -133,9 +133,9 @@ it does everything the regular firefox one does. chrome can't open a tab already
 
 ## zen workspaces
 
-zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. the sentence gets a choice of **this workspace** or **all workspaces**, and clicking a tab takes you to its workspace. in the list, by **workspace** gives each one its own section, in the same order as zen's sidebar. undo puts tabs back in the workspace they came from, and so does the shelf. tabs in a locked workspace stay out of it until you unlock it.
+zen doesn't let ordinary extensions see workspaces, so there's a second build that can. each workspace gets its own centre on the graph with its name, and essentials get one too. the sentence gets a choice of **this workspace** or **all workspaces**, and clicking a tab takes you to its workspace. in the list and the library, by **workspace** gives each one its own section, in the same order as zen's sidebar. undo puts tabs back in the workspace they came from, and so does the shelf. tabs in a locked workspace stay out of it until you unlock it.
 
-there you can also arrange tabs by hand. drag one up or down, into a folder, or into another workspace, or press **option** (alt) and an arrow key. it moves the real tab, so zen's sidebar changes too. dropping a tab beside a pinned one pins it, and beside an unpinned one unpins it. to move a whole website at once, right-click it and pick **move all to a workspace…**. essentials and split tabs stay where they are.
+there you can also arrange tabs by hand. drag one up or down, into a folder, or into another workspace, or press **option** (alt) and an arrow key. it moves the real tab, so zen's sidebar changes too. in the library, each workspace is a card and you can drag from one to another. dropping a tab beside a pinned one pins it, and beside an unpinned one unpins it. to move a whole website at once, right-click it and pick **move all to a workspace…**. essentials and split tabs stay where they are.
 
 ### install it for good
 
@@ -164,7 +164,7 @@ it uses zen's own workspace code, which can change with any update. it was teste
 ## what it can't do yet
 
 - zen workspaces: only the zen build can see them. the regular one shows the workspace you're in
-- dragging tabs around only works in the zen build, in the list by workspace
+- dragging tabs around only works in the zen build, in the list or library by workspace
 - the shelf only knows the workspace of tabs you put away from the zen build. anything else opens in the one you're in
 - private windows: it's switched off there, so nothing from them gets saved to your tags or shelf
 - chrome tab groups: grouped tabs show up like any others, but you can't see or change their groups here
@@ -184,7 +184,7 @@ it asks for `tabs` (to read tab titles and addresses), `sessions` (to reopen clo
 - `docs/store-listing.md` the text for addons.mozilla.org, and `docs/chrome-listing.md` for the chrome web store
 - `docs/privacy.md` the privacy policy
 - `background.js` the toolbar button, and sleeping old tabs
-- `graph.html`, `graph.css`, `graph.js` the page, with the graph, list, timeline and shelf. the sidebar uses it too
+- `graph.html`, `graph.css`, `graph.js` the page, with the graph, list, library, timeline and shelf. the sidebar uses it too
 - `fonts/` departure mono by helena zhang, under the sil open font license (`fonts/OFL.txt`)
 
 ## license

@@ -16,10 +16,11 @@ See every tab you have open as a graph, so you can tell what's there, find what 
 
 Your window sits in the middle. Every website with two or more tabs becomes a hub, with its tabs gathered around it. A dashed line joins each tab to the one it was opened from, so an evening of research shows up as a branch you can follow back to where it started.
 
-**Four ways to look at your tabs**
+**Five ways to look at your tabs**
 
 - **Graph**: websites as hubs, tabs as dots, and lines for which tab opened which
 - **List**: the same tabs as rows, grouped by website or by tag
+- **Library**: the same groups as cards, side by side
 - **Timeline**: tabs by when you last opened them, from today back to longer ago
 - **Shelf**: tabs you put away to open again later
 
