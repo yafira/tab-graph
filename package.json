@@ -8,7 +8,8 @@
     "lint": "web-ext lint",
     "build": "web-ext build --overwrite-dest",
     "start:zen": "node zen/build.mjs && web-ext run --source-dir=build/zen --firefox=\"${ZEN:-/Applications/Zen.app/Contents/MacOS/zen}\" --pref=extensions.experiments.enabled=true",
-    "build:zen": "node zen/build.mjs && web-ext build --overwrite-dest --source-dir=build/zen --artifacts-dir=web-ext-artifacts"
+    "build:zen": "node zen/build.mjs && web-ext build --overwrite-dest --source-dir=build/zen --artifacts-dir=web-ext-artifacts",
+    "build:chrome": "node chrome/build.mjs && web-ext build --overwrite-dest --source-dir=build/chrome --artifacts-dir=web-ext-artifacts --filename=looseleaf_for_chrome-{version}.zip"
   },
   "devDependencies": {
     "web-ext": "^10.8.0"
