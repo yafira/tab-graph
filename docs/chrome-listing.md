@@ -81,8 +81,8 @@ english
 
 ## links
 
-- homepage: https://github.com/yafira/tab-graph
-- support: https://github.com/yafira/tab-graph/issues
+- homepage: https://github.com/yafira/looseleaf
+- support: https://github.com/yafira/looseleaf/issues
 
 ## privacy
 
@@ -109,4 +109,4 @@ tick **web history**, since it reads the addresses and titles of tabs. it all st
 
 ### privacy policy
 
-https://github.com/yafira/tab-graph/blob/main/docs/privacy.md
+https://github.com/yafira/looseleaf/blob/main/docs/privacy.md

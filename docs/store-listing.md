@@ -83,8 +83,8 @@ desktop only (windows, macos, linux). leave android unticked
 
 ## support
 
-- support site: https://github.com/yafira/tab-graph/issues
-- homepage: https://github.com/yafira/tab-graph
+- support site: https://github.com/yafira/looseleaf/issues
+- homepage: https://github.com/yafira/looseleaf
 - support email: hello@electrocutelab.com
 
 ## privacy policy
