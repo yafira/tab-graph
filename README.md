@@ -139,7 +139,7 @@ there you can also arrange tabs by hand. drag one up or down, into a folder, or 
 
 ### install it for good
 
-1. get `looseleaf_for_zen-1.0.1.zip` from [releases](https://github.com/yafira/tab-graph/releases), or make it with `npm install` and `npm run build:zen`
+1. get `looseleaf_for_zen-1.1.0.zip` from [releases](https://github.com/yafira/tab-graph/releases), or make it with `npm install` and `npm run build:zen`
 2. in `about:config`, set `extensions.experiments.enabled` to `true` and `xpinstall.signatures.required` to `false`. the first lets add-ons use zen's insides, and the second lets you install ones mozilla hasn't signed
 3. in `about:addons`, open the gear menu, pick "install add-on from file" and choose the zip
 4. set `xpinstall.signatures.required` back to `true`. while it's off, zen won't stop any unsigned add-on, so don't leave it that way. leave `extensions.experiments.enabled` on, looseleaf needs it

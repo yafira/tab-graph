@@ -1,6 +1,6 @@
 # chrome web store listing
 
-copy these into https://chrome.google.com/webstore/devconsole when submitting `web-ext-artifacts/looseleaf_for_chrome-1.0.1.zip`. the name and summary come from the zip.
+copy these into https://chrome.google.com/webstore/devconsole when submitting `web-ext-artifacts/looseleaf_for_chrome-1.1.0.zip`. the name and summary come from the zip.
 
 ## description
 

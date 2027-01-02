@@ -43,22 +43,22 @@ for a fresh, empty browser that reloads the extension every time you save, run `
 ## publishing
 
 1. `npm run lint` should show no errors
-2. `npm run build` makes `web-ext-artifacts/looseleaf_tab_graph-1.0.1.zip`
+2. `npm run build` makes `web-ext-artifacts/looseleaf_tab_graph-1.1.0.zip`
 3. upload that zip at https://addons.mozilla.org/developers/ and fill in the listing from [`store-listing.md`](store-listing.md)
 
 ### the zen build
 
 addons.mozilla.org doesn't take it, so it goes on github.
 
-1. `npm run build:zen` makes `web-ext-artifacts/looseleaf_for_zen-1.0.1.zip`
+1. `npm run build:zen` makes `web-ext-artifacts/looseleaf_for_zen-1.1.0.zip`
 2. push everything, then go to https://github.com/yafira/tab-graph/releases/new
-3. make a new tag, `v1.0.1`, and call the release "looseleaf 1.0.1"
+3. make a new tag, `v1.1.0`, and call the release "looseleaf 1.1.0"
 4. attach the zip, and link to the install steps in the [readme](../README.md#zen-workspaces)
 5. publish it, then install it from there once to check it works
 
 ### the chrome build
 
-1. `npm run build:chrome` makes `web-ext-artifacts/looseleaf_for_chrome-1.0.1.zip`
+1. `npm run build:chrome` makes `web-ext-artifacts/looseleaf_for_chrome-1.1.0.zip`
 2. to test it first, load `build/chrome` from `chrome://extensions`
 3. upload the zip at https://chrome.google.com/webstore/devconsole and fill in the listing from [`chrome-listing.md`](chrome-listing.md)
 
