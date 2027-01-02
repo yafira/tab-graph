@@ -325,16 +325,19 @@ canvas.grabbing { cursor: grabbing; }
 .list .none { color: var(--muted); text-align: center; padding: 24px 0; font-family: var(--pixel); font-size: 11px; }
 
 /* library view: the same groups as cards, as many across as fit. a few cards stretch to fill the width, and then their tabs go in columns */
-.list .cards { max-width: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; align-items: start; }
+.list .cards { max-width: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); grid-auto-flow: dense; gap: 18px; align-items: start; }
+/* an open card goes across the whole window, under the row it was in, and the cards after it move up into the gap */
+.cards .open { grid-column: 1 / -1; }
 .cards .none { grid-column: 1 / -1; }
-.cards .group { display: block; columns: 290px; column-gap: 0; min-width: 0; padding-bottom: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; }
+.cards .group { scroll-margin: 14px; display: block; columns: 290px; column-gap: 0; min-width: 0; padding-bottom: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; }
 .cards .group:hover, .cards .group:focus-within { border-color: var(--muted); }
 .cards .ghead, .cards .sub, .cards .free, .cards .more { column-span: all; }
 .cards .ghead { position: relative; margin: 0 14px; padding: 13px 0 9px; gap: 10px; }
 .cards .ghead .name { flex: 0 1 auto; white-space: nowrap; }
 .cards .ghead .n { text-align: right; }
 /* sits over the count, so the name keeps its room */
-.cards .ghead button { position: absolute; right: 0; top: 16px; padding: 3px 0 3px 10px; background: var(--surface); }
+.cards .ghead button:not(.less) { position: absolute; right: 0; top: 16px; padding: 3px 0 3px 10px; background: var(--surface); }
+.ghead .less { flex: none; padding: 6px 0 0; opacity: 1; }
 .cards .row { break-inside: avoid; margin: 0 6px; gap: 0; }
 .cards .row:last-child { border-bottom: 0; }
 .cards .row .go { grid-template-columns: 14px fit-content(60%) minmax(0, 1fr); gap: 1px 8px; padding: 7px 0 7px 8px; }

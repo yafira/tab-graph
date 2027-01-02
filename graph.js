@@ -2291,12 +2291,25 @@ function addMore(group, key, tabs) {
   const b = el('button', 'more', open ? 'show fewer' : tabs.length - few + ' more')
   b.dataset.key = 'more' + key
   b.setAttribute('aria-expanded', open)
-  b.onclick = () => {
-    if (open) openCards.delete(key)
-    else openCards.add(key)
-    drawList()
-  }
+  b.onclick = () => openCard(key, !open)
   group.append(b)
+  group.dataset.card = key
+  if (!open) return
+  // an open card takes the whole width. it can also be closed from the top, so there's no scrolling down to do it
+  group.classList.add('open')
+  const less = el('button', 'less', 'show fewer')
+  less.dataset.key = 'less' + key
+  less.onclick = b.onclick
+  group.querySelector('.ghead .name').after(less)
+}
+function openCard(key, open) {
+  if (open) openCards.add(key)
+  else openCards.delete(key)
+  drawList()
+  const card = [...list.querySelectorAll('.group')].find((g) => g.dataset.card === key)
+  if (!card) return
+  card.querySelector(open ? '.less' : '.more').focus({ preventScroll: true })
+  card.scrollIntoView({ block: open ? 'start' : 'nearest' })
 }
 const innerBox = () => el('div', view === 'library' ? 'inner cards' : 'inner')
 
