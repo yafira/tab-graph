@@ -2134,6 +2134,14 @@ function spotAt(x, y) {
   if (row && !more) {
     const box = row.getBoundingClientRect()
     after = y > box.top + box.height / 2
+  } else if (!row && under === group) {
+    // a gap in a card, so use the closest row
+    const far = (r) => { const b = r.getBoundingClientRect(); return Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) }
+    row = [...group.querySelectorAll('.row')].sort((a, b) => far(a) - far(b))[0]
+    if (row) {
+      const box = row.getBoundingClientRect()
+      after = y > box.top + box.height / 2
+    }
   } else if (!row) {
     const sub = under.closest('.sub')
     row = sub ? sub.nextElementSibling : group.querySelector('.row')
@@ -2272,13 +2280,15 @@ const cardsOrList = () => view === 'list' || view === 'library'
 const bySpace = () => groupBy === 'space' && cardsOrList() && spaces.length > 1
 
 // the library is the list as cards, side by side. a big card shows its first few tabs until you open it up
-const FEW = 8
 const openCards = new Set()
-const fits = (key, tabs) => (view !== 'library' || query || openCards.has(key) || tabs.length <= FEW + 1 ? tabs : tabs.slice(0, FEW))
+// with fewer cards there's room for more in each, and one on its own shows everything
+let few = 8
+const setFew = (cards) => { few = [Infinity, Infinity, 32, 16][cards] || 8 }
+const fits = (key, tabs) => (view !== 'library' || query || openCards.has(key) || tabs.length <= few + 1 ? tabs : tabs.slice(0, few))
 function addMore(group, key, tabs) {
-  if (view !== 'library' || query || tabs.length <= FEW + 1) return
+  if (view !== 'library' || query || tabs.length <= few + 1) return
   const open = openCards.has(key)
-  const b = el('button', 'more', open ? 'show fewer' : tabs.length - FEW + ' more')
+  const b = el('button', 'more', open ? 'show fewer' : tabs.length - few + ' more')
   b.dataset.key = 'more' + key
   b.setAttribute('aria-expanded', open)
   b.onclick = () => {
@@ -2296,6 +2306,7 @@ function workspaces() {
   const tabs = inView.filter((t) => !query || haystack(t).includes(query))
   const places = [{ id: 'essentials', name: 'essentials' }, ...spaces, { id: null, name: 'no workspace' }]
   const known = new Set(places.map((p) => p.id))
+  setFew(new Set(tabs.map((t) => (known.has(t.space) ? t.space : null))).size)
   for (const p of places) {
     const mine = tabs.filter((t) => (known.has(t.space) ? t.space : null) === p.id)
     // an empty workspace still shows, as somewhere to put things
@@ -2333,7 +2344,10 @@ function grouped() {
   const inner = innerBox()
   // in the library, websites with a single tab share one card at the end
   const alone = []
-  for (const g of byHost()) {
+  const groups = byHost()
+  const big = groups.filter((g) => groupBy === 'tag' || g.tabs.length > 1).length
+  setFew(big + (big < groups.length ? 1 : 0))
+  for (const g of groups) {
     const tabs = g.tabs.filter((t) => !query || haystack(t).includes(query))
     if (!tabs.length) continue
     if (view === 'library' && groupBy !== 'tag' && g.tabs.length === 1) {

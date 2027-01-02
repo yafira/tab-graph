@@ -22,7 +22,7 @@ see your open tabs as a graph, then tidy them from there. an extension for firef
 - the tab showing in its window has a ring, and sleeping tabs are hollow
 - it updates as tabs open, close and move
 
-switch to **list** in the header for the same tabs as rows, grouped by website, biggest groups first. **library** turns those groups into cards, side by side, so you can see more of them at once. a big card shows its first 8 tabs until you press **more**, and websites with a single tab share a card at the end. **timeline** shows tabs by when you last opened them: today, yesterday, this week and so on. **shelf** is where tabs you put away wait.
+switch to **list** in the header for the same tabs as rows, grouped by website, biggest groups first. **library** turns those groups into cards, side by side, so you can see more of them at once. a big card shows its first few tabs until you press **more**. when there are only a few cards, they stretch to fill the window and show more. one on its own shows everything, in columns. websites with a single tab share a card at the end. **timeline** shows tabs by when you last opened them: today, yesterday, this week and so on. **shelf** is where tabs you put away wait.
 
 under the header, one sentence says what you're looking at. press a boxed word to change it:
 
