@@ -2,12 +2,14 @@
 
 see your open tabs as a graph, then tidy them from there. an extension for firefox, zen and chrome.
 
-![32 tabs drawn as a graph, gathered around the websites they're on](docs/graph.png)
+![101 tabs drawn as a graph, gathered around the websites they're on](docs/graph.png)
 
 - **see**: tabs gather around their websites, with lines from each tab to the one it was opened from
 - **find**: search, tags, and views for unpinned tabs, pinned tabs and when you last opened things
 - **tidy**: close duplicates and forgotten tabs, or put them away on a shelf for later. there's undo
 - **private**: nothing leaves your browser
+
+**get it**: the zen version is ready to [download](https://github.com/yafira/tab-graph/releases/latest), and [here's how to install it](#install-it-for-good). the firefox and chrome ones are waiting for their stores to review them.
 
 [install it](#install) · [chrome](#chrome) · [zen workspaces](#zen-workspaces) · [controls](#controls)
 
@@ -107,7 +109,7 @@ right-click empty space and choose **open in the sidebar** to keep looseleaf nex
 
 ## install
 
-it isn't on addons.mozilla.org yet. to try it with your own tabs:
+it's waiting for review on addons.mozilla.org. until then, to try it with your own tabs:
 
 1. download or clone this repo
 2. in zen or firefox, go to `about:debugging#/runtime/this-firefox`
@@ -118,7 +120,7 @@ a temporary add-on goes away when the browser restarts. your tags and shelf usua
 
 ## chrome
 
-it isn't in the chrome web store yet. to try it with your own tabs:
+it's waiting for review in the chrome web store. until then, to try it with your own tabs:
 
 1. download or clone this repo, then run `npm install` and `npm run build:chrome`
 2. go to `chrome://extensions` and turn on **developer mode**, in the top right
