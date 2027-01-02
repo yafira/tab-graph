@@ -1735,8 +1735,8 @@ const PICKS = {
   group: {
     label: 'gather tabs by',
     now: () => (bySpace() ? 'space' : groupBy === 'tag' ? 'tag' : 'site'),
-    // by workspace is only for the list. the graph is already laid out that way
-    options: () => [['site', 'site'], ['tag', 'tag'], ...(view === 'list' && spaces.length > 1 ? [['space', 'workspace']] : [])],
+    // by workspace is for the list and the library. the graph is already laid out that way
+    options: () => [['site', 'site'], ['tag', 'tag'], ...(cardsOrList() && spaces.length > 1 ? [['space', 'workspace']] : [])],
     set: (v) => setGroup(v)
   },
   filter: {
@@ -2035,7 +2035,7 @@ function path(url) {
   }
 }
 
-// list view. the same tabs as rows, grouped by site, biggest groups first
+// list view. the same tabs as rows, grouped by site, biggest groups first. the library shows them as cards
 function el(tag, cls, text) {
   const e = document.createElement(tag)
   if (cls) e.className = cls
@@ -2074,7 +2074,7 @@ function rowFor(t, where) {
   return row
 }
 
-// moving tabs by hand, in the list by workspace. it moves the real tab, so zen's own sidebar changes too
+// moving tabs by hand, in the list or library by workspace. it moves the real tab, so zen's own sidebar changes too
 const movable = (t) => zen && t.space && t.space !== 'essentials'
 
 async function moveTabs(tabs, spot, text) {
@@ -2128,12 +2128,13 @@ function spotAt(x, y) {
   const under = document.elementFromPoint(x, y)
   const group = under && under.closest('.group')
   if (!group || !list.contains(group)) return null
-  let row = under.closest('.row')
-  let after = false
-  if (row) {
+  const more = under.closest('.more')
+  let row = more ? more.previousElementSibling : under.closest('.row')
+  let after = !!more
+  if (row && !more) {
     const box = row.getBoundingClientRect()
     after = y > box.top + box.height / 2
-  } else {
+  } else if (!row) {
     const sub = under.closest('.sub')
     row = sub ? sub.nextElementSibling : group.querySelector('.row')
   }
@@ -2267,11 +2268,31 @@ function drawList() {
   list.scrollTop = top
 }
 
-const bySpace = () => groupBy === 'space' && view === 'list' && spaces.length > 1
+const cardsOrList = () => view === 'list' || view === 'library'
+const bySpace = () => groupBy === 'space' && cardsOrList() && spaces.length > 1
+
+// the library is the list as cards, side by side. a big card shows its first few tabs until you open it up
+const FEW = 8
+const openCards = new Set()
+const fits = (key, tabs) => (view !== 'library' || query || openCards.has(key) || tabs.length <= FEW + 1 ? tabs : tabs.slice(0, FEW))
+function addMore(group, key, tabs) {
+  if (view !== 'library' || query || tabs.length <= FEW + 1) return
+  const open = openCards.has(key)
+  const b = el('button', 'more', open ? 'show fewer' : tabs.length - FEW + ' more')
+  b.dataset.key = 'more' + key
+  b.setAttribute('aria-expanded', open)
+  b.onclick = () => {
+    if (open) openCards.delete(key)
+    else openCards.add(key)
+    drawList()
+  }
+  group.append(b)
+}
+const innerBox = () => el('div', view === 'library' ? 'inner cards' : 'inner')
 
 // one section for each workspace, both in the order zen has them, so you can arrange tabs by hand
 function workspaces() {
-  const inner = el('div', 'inner')
+  const inner = innerBox()
   const tabs = inView.filter((t) => !query || haystack(t).includes(query))
   const places = [{ id: 'essentials', name: 'essentials' }, ...spaces, { id: null, name: 'no workspace' }]
   const known = new Set(places.map((p) => p.id))
@@ -2291,12 +2312,13 @@ function workspaces() {
     const kind = (t) => (t.folders ? t.folders.join(' / ') : t.pinned ? 'pinned' : 'unpinned')
     const kinds = p.id !== 'essentials' && new Set(mine.map((t) => (t.folderId || '') + kind(t))).size > 1
     let last = null
-    for (const t of mine) {
+    for (const t of fits('space ' + p.id, mine)) {
       const now = (t.folderId || '') + kind(t)
       if (kinds && now !== last) group.append(el('div', 'sub', kind(t)))
       last = now
       group.append(rowFor(t, site(t.url)))
     }
+    addMore(group, 'space ' + p.id, mine)
     inner.append(group)
   }
   if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : nothing() + '.'))
@@ -2308,10 +2330,16 @@ const byHost = () => shown.slice().sort((a, b) => b.tabs.length - a.tabs.length 
 
 function grouped() {
   if (bySpace()) return workspaces()
-  const inner = el('div', 'inner')
+  const inner = innerBox()
+  // in the library, websites with a single tab share one card at the end
+  const alone = []
   for (const g of byHost()) {
     const tabs = g.tabs.filter((t) => !query || haystack(t).includes(query))
     if (!tabs.length) continue
+    if (view === 'library' && groupBy !== 'tag' && g.tabs.length === 1) {
+      alone.push(tabs[0])
+      continue
+    }
     const group = el('div', 'group')
     const fav = groupBy === 'site' ? g.tabs.find((t) => t.favIconUrl && !t.favIconUrl.startsWith('chrome:')) : null
     const head = groupHead(g.host, g.tabs.length > 1 ? g.tabs.length + ' tabs' : '', pastel && tint(g.host), groupBy === 'site' ? (fav ? fav.favIconUrl : '') : undefined, g.place)
@@ -2327,7 +2355,16 @@ function grouped() {
       }
     }
     group.append(head)
-    for (const t of tabs) group.append(rowFor(t))
+    const key = groupBy + ' ' + g.hub
+    for (const t of fits(key, tabs)) group.append(view === 'library' ? rowFor(t, groupBy === 'tag' ? site(t.url) : '') : rowFor(t))
+    addMore(group, key, tabs)
+    inner.append(group)
+  }
+  if (alone.length) {
+    const group = el('div', 'group')
+    group.append(groupHead('on their own', many(alone.length)))
+    for (const t of fits('alone', alone)) group.append(rowFor(t, site(t.url)))
+    addMore(group, 'alone', alone)
     inner.append(group)
   }
   if (!inner.children.length) inner.append(el('p', 'none', query ? 'no tabs match that search.' : nothing() + '.'))
@@ -2449,7 +2486,7 @@ function setShelfCount() {
 }
 
 // switching views. the choice is remembered
-const VIEWS = ['graph', 'list', 'time', 'shelf']
+const VIEWS = ['graph', 'list', 'library', 'time', 'shelf']
 function setView(next) {
   if (next !== view) list.scrollTop = 0
   view = next
